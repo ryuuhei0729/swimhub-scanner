@@ -3,11 +3,12 @@ import { View, Text, Pressable, StyleSheet, Image } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import { useTranslation } from 'react-i18next'
 import type { AuthStackParamList } from '@/navigation/types'
 import { useAuth } from '@/contexts/AuthProvider'
-import { GUEST_INITIAL_TOKENS } from '@swimhub-scanner/shared'
 
 export const WelcomeScreen: React.FC = () => {
+  const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>()
   const { enterGuestMode } = useAuth()
 
@@ -19,9 +20,9 @@ export const WelcomeScreen: React.FC = () => {
             source={require('@/assets/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.appName}>SwimHub Scanner</Text>
+          <Text style={styles.appName}>{t('common.appName')}</Text>
           <Text style={styles.tagline}>
-            手書きの記録表をAIで解析
+            {t('scanner.hero')}
           </Text>
         </View>
       </View>
@@ -34,9 +35,9 @@ export const WelcomeScreen: React.FC = () => {
           ]}
           onPress={() => navigation.navigate('GetStarted')}
           accessibilityRole="button"
-          accessibilityLabel="さっそく始める"
+          accessibilityLabel={t('auth.createAccount')}
         >
-          <Text style={styles.primaryButtonText}>さっそく始める</Text>
+          <Text style={styles.primaryButtonText}>{t('auth.createAccount')}</Text>
         </Pressable>
 
         <Pressable
@@ -46,9 +47,9 @@ export const WelcomeScreen: React.FC = () => {
           ]}
           onPress={() => navigation.navigate('LoginMethod')}
           accessibilityRole="button"
-          accessibilityLabel="ログイン"
+          accessibilityLabel={t('auth.login')}
         >
-          <Text style={styles.secondaryButtonText}>ログイン</Text>
+          <Text style={styles.secondaryButtonText}>{t('auth.login')}</Text>
         </Pressable>
 
         <Pressable
@@ -58,10 +59,10 @@ export const WelcomeScreen: React.FC = () => {
           ]}
           onPress={enterGuestMode}
           accessibilityRole="button"
-          accessibilityLabel="ログインせずに試す"
+          accessibilityLabel={t('auth.guestMode')}
         >
           <Text style={styles.guestButtonText}>
-            ログインせずに試す（無料{GUEST_INITIAL_TOKENS}回）
+            {t('auth.guestMode')}
           </Text>
         </Pressable>
       </View>

@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Feather } from '@expo/vector-icons'
+import { useTranslation } from 'react-i18next'
 import { useGoogleAuth } from '@/hooks/useGoogleAuth'
 import { useAppleAuth } from '@/hooks/useAppleAuth'
 import { AppleLoginButton } from '@/components/auth/AppleLoginButton'
@@ -11,6 +12,7 @@ import { GoogleLoginButton } from '@/components/auth/GoogleLoginButton'
 import type { MainStackParamList } from '@/navigation/types'
 
 export const GuestSignupScreen: React.FC = () => {
+  const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>()
   const { signInWithGoogle, loading: googleLoading, error: googleError, clearError: clearGoogleError } = useGoogleAuth()
   const { signInWithApple, loading: appleLoading, error: appleError, clearError: clearAppleError, isAvailable: isAppleAvailable } = useAppleAuth()
@@ -39,7 +41,7 @@ export const GuestSignupScreen: React.FC = () => {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="戻る"
+          accessibilityLabel={t('common.back')}
         >
           <Feather name="arrow-left" size={24} color="#111827" />
         </Pressable>
@@ -51,9 +53,9 @@ export const GuestSignupScreen: React.FC = () => {
             source={require('@/assets/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.title}>アカウント登録</Text>
+          <Text style={styles.title}>{t('scanner.status.register')}</Text>
           <Text style={styles.subtitle}>
-            登録するとスキャン履歴の保存や{'\n'}便利な機能が使えます
+            {t('scanner.status.guestHint')}
           </Text>
         </View>
 
@@ -69,7 +71,7 @@ export const GuestSignupScreen: React.FC = () => {
               onPress={handleAppleSignup}
               loading={appleLoading}
               disabled={isLoading}
-              label="Appleで登録"
+              label={t('auth.googleSignUp').replace('Google', 'Apple')}
             />
           )}
 
@@ -77,28 +79,28 @@ export const GuestSignupScreen: React.FC = () => {
             onPress={handleGoogleSignup}
             loading={googleLoading}
             disabled={isLoading}
-            label="Googleで登録"
+            label={t('auth.googleSignUp')}
           />
         </View>
       </View>
 
       <View style={styles.legalContainer}>
         <Text style={styles.legalText}>
-          続行することで、
+          {t('auth.termsAgree').split(t('auth.termsLink'))[0]}
           <Text
             style={styles.legalLink}
             onPress={() => Linking.openURL('https://scanner.swim-hub.app/terms')}
           >
-            利用規約
+            {t('auth.termsLink')}
           </Text>
-          と
+          {t('common.or', 'と')}
           <Text
             style={styles.legalLink}
             onPress={() => Linking.openURL('https://scanner.swim-hub.app/privacy')}
           >
-            プライバシーポリシー
+            {t('auth.privacyLink')}
           </Text>
-          に同意したものとみなされます。
+          {t('auth.termsAgree').split(t('auth.privacyLink'))[1] || ''}
         </Text>
       </View>
     </SafeAreaView>

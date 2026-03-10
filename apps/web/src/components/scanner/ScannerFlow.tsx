@@ -8,6 +8,8 @@ import type {
 } from "@swimhub-scanner/shared";
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import { ImageUploader } from "./ImageUploader";
 import { ResultTable } from "./ResultTable";
 import { ExportButtons } from "./ExportButtons";
@@ -28,7 +30,10 @@ type Step = "upload" | "scanning" | "result";
 export type { Step };
 
 export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => void }) {
+  const { t } = useTranslation();
   const { isGuest, isAuthenticated } = useAuth();
+  const pathname = usePathname();
+  const locale = pathname.split("/")[1];
   const [step, setStep] = useState<Step>("upload");
   const [image, setImage] = useState<{ base64: string; mimeType: "image/jpeg" | "image/png" } | null>(null);
   const [result, setResult] = useState<ScanTimesheetResponse | null>(null);
@@ -122,11 +127,10 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
   const handleScan = useCallback(async () => {
     if (!image) return;
 
-    // ゲスト: ローカルトークンチェック & 消費
     if (isGuest) {
       const success = consumeGuestToken();
       if (!success) {
-        setError("無料トークンを使い切りました。アカウント登録するとトークンを購入できます。");
+        setError(t("scanner.errors.guestTokenExhausted"));
         return;
       }
     }
@@ -166,13 +170,13 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
         switch (errBody.code) {
           case "DAILY_LIMIT_EXCEEDED":
           case "TOKEN_EXHAUSTED":
-            setError("利用回数上限に達しました。アカウント登録するとトークンを購入できます。");
+            setError(t("scanner.errors.dailyLimitExceeded"));
             break;
           case "SWIMMER_LIMIT_EXCEEDED":
-            setError("無料プランでは8名まで解析可能です");
+            setError(t("scanner.errors.swimmerLimitExceeded"));
             break;
           case "PARSE_ERROR":
-            setError("画像からタイム情報を読み取れませんでした。鮮明なタイム記録表の画像を使用してください");
+            setError(t("scanner.errors.parseError"));
             break;
           default:
             setError(errBody.error);
@@ -188,10 +192,10 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
       // Refresh user status after scan
       await fetchStatus();
     } catch {
-      setError("ネットワークエラーです。接続を確認してください。");
+      setError(t("scanner.errors.networkError"));
       setStep("upload");
     }
-  }, [image, isGuest, fetchStatus]);
+  }, [image, isGuest, fetchStatus, t]);
 
   const handleReset = useCallback(() => {
     setStep("upload");
@@ -205,15 +209,13 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
     adControllerRef.current = null;
   }, []);
 
-  // canScan の判定
+  // canScan
   const canScan = (() => {
     if (isGuest) {
       return guestTokens !== null && guestTokens > 0;
     }
     if (userStatus) {
-      // Premium (tokenBalance === null) は無制限
       if (userStatus.tokenBalance === null) return true;
-      // Free: トークン残高チェック
       return userStatus.tokenBalance > 0;
     }
     return false;
@@ -227,7 +229,7 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
         <div className="flex flex-col items-center gap-1 text-center">
           <Image src="/icon.png" alt="SwimHub Scanner" width={100} height={100} />
           <h1 className="text-3xl font-bold tracking-tight">SwimHub Scanner</h1>
-          <p className="text-sm text-muted-foreground">手書きの記録表をAIで解析</p>
+          <p className="text-sm text-muted-foreground">{t("scanner.hero")}</p>
         </div>
       )}
 
@@ -238,43 +240,43 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
             {isGuest && guestTokens !== null && (
               <div className="flex flex-col gap-0.5">
                 <span>
-                  お試し残り:{" "}
+                  {t("scanner.status.guestRemaining")}{" "}
                   <span className="font-bold text-foreground">{guestTokens}</span>
-                  {" "}/ 3回
+                  {" "}{t("scanner.status.guestUnit")}
                 </span>
                 <span className="text-xs text-muted-foreground/70">
-                  アカウント登録すると毎日無料で使えます
+                  {t("scanner.status.guestHint")}
                 </span>
               </div>
             )}
             {!isGuest && userStatus?.plan === "premium" && (
-              <span className="font-medium text-purple-600">Premium — 回数無制限</span>
+              <span className="font-medium text-purple-600">{t("scanner.status.premiumLabel")}</span>
             )}
             {!isGuest && userStatus?.plan === "free" && userStatus.tokenBalance !== null && (
               <div className="flex flex-col gap-0.5">
                 <span>
-                  今日の残り:{" "}
+                  {t("scanner.status.dailyRemaining")}{" "}
                   <span className="font-bold text-foreground">
                     {userStatus.tokenBalance}
                   </span>
-                  {" "}/ 1回
+                  {" "}{t("scanner.status.dailyUnit")}
                 </span>
                 <span className="text-xs text-muted-foreground/70">
-                  毎日0:00にリセットされます
+                  {t("scanner.status.dailyResetHint")}
                 </span>
               </div>
             )}
           </div>
           {isGuest && (
-            <Link href="/login">
+            <Link href={`/${locale}/login`}>
               <Button variant="ghost" size="sm" className="text-blue-600">
-                アカウント登録
+                {t("scanner.status.register")}
               </Button>
             </Link>
           )}
           {!isGuest && userStatus?.plan === "free" && (
             <Button variant="ghost" size="sm" className="text-purple-600">
-              Premium にアップグレード
+              {t("scanner.status.upgrade")}
             </Button>
           )}
         </div>
@@ -283,19 +285,19 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
       {/* Step 1: Upload */}
       {step === "upload" && (
         <div className="space-y-4">
-          <h2 className="text-lg font-semibold text-foreground">Step 1: 画像アップロード</h2>
+          <h2 className="text-lg font-semibold text-foreground">{t("scanner.upload.title")}</h2>
 
           {!canScan && !statusLoading && (
             <div role="alert" className="rounded-md border border-yellow-200 bg-yellow-50 p-4 text-sm text-yellow-800">
               {isGuest ? (
                 <div className="flex flex-col items-center gap-2">
-                  <span>お試し3回分を使い切りました。アカウント登録（無料）すると、毎日1回使えるようになります。</span>
-                  <Link href="/login">
-                    <Button size="sm">無料アカウントを作成</Button>
+                  <span>{t("scanner.upload.guestExhausted")}</span>
+                  <Link href={`/${locale}/login`}>
+                    <Button size="sm">{t("scanner.upload.createFreeAccount")}</Button>
                   </Link>
                 </div>
               ) : (
-                "今日のトークン（1回/日）を使い切りました。明日0:00にリセットされます。Premiumなら回数無制限で使えます。"
+                t("scanner.upload.dailyExhausted")
               )}
             </div>
           )}
@@ -310,7 +312,7 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
               onClick={handleScan}
               disabled={!image || !canScan}
             >
-              解析する
+              {t("scanner.upload.scan")}
             </Button>
             <Button
               variant="outline"
@@ -330,7 +332,7 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
                   d="M6.72 13.829c-.24.03-.48.062-.72.096m.72-.096a42.415 42.415 0 0110.56 0m-10.56 0L6.34 18m10.94-4.171c.24.03.48.062.72.096m-.72-.096L17.66 18m0 0l.229 2.523a1.125 1.125 0 01-1.12 1.227H7.231c-.662 0-1.18-.568-1.12-1.227L6.34 18m11.318 0h1.091A2.25 2.25 0 0021 15.75V9.456c0-1.081-.768-2.015-1.837-2.175a48.055 48.055 0 00-1.913-.247M6.34 18H5.25A2.25 2.25 0 013 15.75V9.456c0-1.081.768-2.015 1.837-2.175a48.041 48.041 0 011.913-.247m10.5 0a48.536 48.536 0 00-10.5 0m10.5 0V3.375c0-.621-.504-1.125-1.125-1.125h-8.25c-.621 0-1.125.504-1.125 1.125v3.659M18.25 7.034l-.008.001"
                 />
               </svg>
-              記録表テンプレートを印刷
+              {t("scanner.upload.printTemplate")}
             </Button>
           </div>
         </div>
@@ -340,8 +342,8 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
       {step === "scanning" && (
         <div className="flex flex-col items-center justify-center space-y-4 py-16">
           <LoadingSpinner className="h-12 w-12" />
-          <p className="text-lg font-medium text-foreground">画像を解析しています...</p>
-          <p className="text-sm text-muted-foreground">AI が手書きのタイム記録表を読み取っています</p>
+          <p className="text-lg font-medium text-foreground">{t("scanner.scanning.analyzing")}</p>
+          <p className="text-sm text-muted-foreground">{t("scanner.scanning.aiReading")}</p>
         </div>
       )}
 
@@ -349,24 +351,24 @@ export function ScannerFlow({ onStepChange }: { onStepChange?: (step: Step) => v
       {step === "result" && result && (
         <div className="space-y-6">
           <div className="flex items-center justify-between">
-            <h2 className="text-lg font-semibold text-foreground">Step 3: 結果確認・修正</h2>
+            <h2 className="text-lg font-semibold text-foreground">{t("scanner.result.title")}</h2>
             <Button variant="ghost" size="sm" onClick={handleReset}>
-              新しいスキャン
+              {t("scanner.result.newScan")}
             </Button>
           </div>
 
           <ResultTable data={result} onDataChange={setResult} />
 
           <div className="border-t border-border pt-4">
-            <h3 className="mb-3 text-sm font-medium text-muted-foreground">出力</h3>
+            <h3 className="mb-3 text-sm font-medium text-muted-foreground">{t("scanner.result.output")}</h3>
             <ExportButtons data={result} />
           </div>
 
           {isGuest && (
             <div className="rounded-lg border border-blue-200 bg-blue-50 p-4 text-center">
-              <Link href="/login">
+              <Link href={`/${locale}/login`}>
                 <Button size="sm" variant="outline" className="text-blue-600 border-blue-300">
-                  アカウント登録してもっと使う
+                  {t("scanner.result.registerMore")}
                 </Button>
               </Link>
             </div>

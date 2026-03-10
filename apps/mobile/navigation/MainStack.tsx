@@ -2,6 +2,7 @@ import React from 'react'
 import { TouchableOpacity } from 'react-native'
 import { createNativeStackNavigator } from '@react-navigation/native-stack'
 import { Feather } from '@expo/vector-icons'
+import { useTranslation } from 'react-i18next'
 import type { MainStackParamList } from './types'
 import { ScannerScreen } from '@/screens/ScannerScreen'
 import { AccountScreen } from '@/screens/AccountScreen'
@@ -14,7 +15,8 @@ import { useAuth } from '@/contexts/AuthProvider'
 const Stack = createNativeStackNavigator<MainStackParamList>()
 
 export const MainStack: React.FC = () => {
-  const { isGuest, isAuthenticated } = useAuth()
+  const { t } = useTranslation()
+  const { isAuthenticated } = useAuth()
 
   return (
     <Stack.Navigator>
@@ -22,7 +24,7 @@ export const MainStack: React.FC = () => {
         name="Scanner"
         component={ScannerScreen}
         options={({ navigation }) => ({
-          headerTitle: 'SwimHub Scanner',
+          headerTitle: t('common.appName'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
           headerRight: () => (
@@ -49,7 +51,7 @@ export const MainStack: React.FC = () => {
         name="Account"
         component={AccountScreen}
         options={{
-          headerTitle: 'アカウント',
+          headerTitle: t('nav.account', 'アカウント'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
         }}
@@ -58,7 +60,7 @@ export const MainStack: React.FC = () => {
         name="GuestSignup"
         component={GuestSignupScreen}
         options={{
-          headerTitle: 'アカウント登録',
+          headerTitle: t('scanner.status.register'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
         }}
@@ -67,7 +69,7 @@ export const MainStack: React.FC = () => {
         name="LoginMethod"
         component={LoginMethodScreen}
         options={{
-          headerTitle: 'ログイン',
+          headerTitle: t('auth.login'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
         }}
@@ -76,7 +78,7 @@ export const MainStack: React.FC = () => {
         name="EmailLogin"
         component={EmailLoginScreen}
         options={{
-          headerTitle: 'メールでログイン',
+          headerTitle: t('auth.emailLogin'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
         }}
@@ -85,7 +87,7 @@ export const MainStack: React.FC = () => {
         name="EmailSignup"
         component={EmailSignupScreen}
         options={{
-          headerTitle: 'アカウント作成',
+          headerTitle: t('auth.createAccount'),
           headerStyle: { backgroundColor: '#ffffff' },
           headerTitleStyle: { fontWeight: '600' },
         }}

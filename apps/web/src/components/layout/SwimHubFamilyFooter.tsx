@@ -1,5 +1,9 @@
+"use client";
+
 import Image from "next/image";
 import Link from "next/link";
+import { usePathname } from "next/navigation";
+import { useTranslation } from "react-i18next";
 import {
   Heart,
   ShieldCheck,
@@ -9,65 +13,68 @@ import {
   ExternalLink,
 } from "lucide-react";
 
-const familyServices = [
-  {
-    name: "SwimHub",
-    description: "水泳チームの総合管理",
-    href: "https://swim-hub.app",
-    iconSrc: "/swimhub-icon.png",
-    current: false,
-  },
-  {
-    name: "SwimHub Timer",
-    description: "動画にタイムをオーバーレイ",
-    href: "https://timer.swim-hub.app",
-    iconSrc: "/timer-icon.png",
-    current: false,
-  },
-  {
-    name: "SwimHub Scanner",
-    description: "手書きの記録表をAIで解析",
-    href: "https://scanner.swim-hub.app",
-    iconSrc: "/icon.png",
-    current: true,
-  },
-];
-
-const footerLinks = [
-  {
-    name: "プライバシーポリシー",
-    href: "/privacy",
-    icon: ShieldCheck,
-    external: false,
-  },
-  {
-    name: "利用規約",
-    href: "/terms",
-    icon: FileText,
-    external: false,
-  },
-  {
-    name: "サポート",
-    href: "/support",
-    icon: HelpCircle,
-    external: false,
-  },
-  {
-    name: "お問い合わせ",
-    href: "https://swim-hub.app/contact",
-    icon: Mail,
-    external: true,
-  },
-];
-
 export function SwimHubFamilyFooter() {
+  const { t } = useTranslation();
+  const pathname = usePathname();
+  const locale = pathname.split("/")[1];
   const currentYear = new Date().getFullYear();
+
+  const familyServices = [
+    {
+      name: "SwimHub",
+      description: t("footer.swimhubDesc"),
+      href: "https://swim-hub.app",
+      iconSrc: "/swimhub-icon.png",
+      current: false,
+    },
+    {
+      name: "SwimHub Timer",
+      description: t("footer.timerDesc"),
+      href: "https://timer.swim-hub.app",
+      iconSrc: "/timer-icon.png",
+      current: false,
+    },
+    {
+      name: "SwimHub Scanner",
+      description: t("footer.scannerDesc"),
+      href: "https://scanner.swim-hub.app",
+      iconSrc: "/icon.png",
+      current: true,
+    },
+  ];
+
+  const footerLinks = [
+    {
+      name: t("footer.privacy"),
+      href: `/${locale}/privacy`,
+      icon: ShieldCheck,
+      external: false,
+    },
+    {
+      name: t("footer.terms"),
+      href: `/${locale}/terms`,
+      icon: FileText,
+      external: false,
+    },
+    {
+      name: t("footer.support"),
+      href: `/${locale}/support`,
+      icon: HelpCircle,
+      external: false,
+    },
+    {
+      name: t("footer.contact"),
+      href: "https://swim-hub.app/contact",
+      icon: Mail,
+      external: true,
+    },
+  ];
 
   return (
     <footer className="bg-white border-t border-gray-200 mt-auto">
       <div className="max-w-7xl mx-auto py-8 px-4 sm:px-6 lg:px-8">
         <div className="grid grid-cols-1 md:grid-cols-2 gap-8">
-          {/* 左側：システム情報 */}
+          {/* Left: System info */}
           <div className="space-y-4">
             <div className="flex items-center">
               <div className="w-6 h-6 flex items-center justify-center mr-2">
@@ -84,7 +91,7 @@ export function SwimHubFamilyFooter() {
               </h3>
             </div>
             <p className="text-sm text-gray-600 leading-relaxed">
-              手書きの記録表をAIで解析してデジタル化できるWebアプリケーション
+              {t("footer.scannerFullDesc")}
             </p>
             <div className="flex items-center text-sm text-gray-500">
               <span>Made with</span>
@@ -93,10 +100,10 @@ export function SwimHubFamilyFooter() {
             </div>
           </div>
 
-          {/* 右側：法的情報とサポート */}
+          {/* Right: Legal and support */}
           <div className="space-y-4">
             <h4 className="text-sm font-semibold text-gray-900 uppercase tracking-wide">
-              サポート・情報
+              {t("footer.supportInfo")}
             </h4>
             <div className="grid grid-cols-2 gap-2">
               {footerLinks.map((link) =>
@@ -126,10 +133,10 @@ export function SwimHubFamilyFooter() {
           </div>
         </div>
 
-        {/* SwimHub サービス一覧 */}
+        {/* Service list */}
         <div className="mt-8 pt-6 border-t border-gray-200">
           <h4 className="text-sm font-semibold text-gray-900 tracking-wide mb-4">
-            SwimHub サービス一覧
+            {t("footer.serviceList")}
           </h4>
           <div className="grid grid-cols-1 sm:grid-cols-3 gap-3">
             {familyServices.map((service) =>
@@ -151,7 +158,7 @@ export function SwimHubFamilyFooter() {
                         {service.name}
                       </span>
                       <span className="text-[10px] font-medium text-blue-600 bg-blue-100 px-1.5 py-0.5 rounded">
-                        利用中
+                        {t("common.current")}
                       </span>
                     </div>
                     <p className="text-xs text-blue-600/70 truncate">
@@ -191,15 +198,15 @@ export function SwimHubFamilyFooter() {
           </div>
         </div>
 
-        {/* 下部：コピーライトとバージョン情報 */}
+        {/* Bottom: Copyright */}
         <div className="mt-8 pt-6 border-t border-gray-200">
           <div className="flex flex-col items-center justify-between space-y-4 sm:flex-row sm:space-y-0">
             <div className="flex flex-col items-center sm:items-start space-y-1">
               <div className="text-sm text-gray-500">
-                © {currentYear} SwimHub Scanner. All rights reserved.
+                &copy; {currentYear} SwimHub Scanner. All rights reserved.
               </div>
               <div className="text-xs text-gray-400">
-                
+
               </div>
             </div>
 

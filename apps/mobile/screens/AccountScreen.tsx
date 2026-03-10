@@ -1,50 +1,60 @@
-import React, { useState } from 'react'
+import React, { useState, useCallback } from 'react'
 import {
   View,
   Text,
-  TouchableOpacity,
+  Pressable,
   ActivityIndicator,
   Alert,
   StyleSheet,
 } from 'react-native'
 import { SafeAreaView } from 'react-native-safe-area-context'
 import Constants from 'expo-constants'
+import { useTranslation } from 'react-i18next'
 import { useAuth } from '@/contexts/AuthProvider'
 import { deleteAccount, ApiError } from '@/lib/api-client'
 
 export const AccountScreen: React.FC = () => {
+  const { t } = useTranslation()
   const { user, signOut } = useAuth()
   const [loading] = useState(false)
   const [deleting, setDeleting] = useState(false)
+  const [isLoggingOut, setIsLoggingOut] = useState(false)
 
-  const handleSignOut = () => {
+  const executeLogout = useCallback(async () => {
+    setIsLoggingOut(true)
+    try {
+      const { error } = await signOut()
+      if (error) {
+        console.error('ログアウトエラー:', error)
+        Alert.alert(t('auth.errors.generic'), t('auth.errors.loginFailedRetry'))
+      }
+    } catch (err) {
+      console.error('ログアウト処理エラー:', err)
+      Alert.alert(t('auth.errors.generic'), t('auth.errors.loginFailedRetry'))
+    } finally {
+      setIsLoggingOut(false)
+    }
+  }, [signOut, t])
+
+  const handleSignOut = useCallback(() => {
     Alert.alert(
-      'ログアウト',
-      'ログアウトしますか？',
+      t('auth.logout'),
+      t('auth.logout') + '?',
       [
-        { text: 'キャンセル', style: 'cancel' },
-        {
-          text: 'ログアウト',
-          style: 'destructive',
-          onPress: async () => {
-            const { error } = await signOut()
-            if (error) {
-              Alert.alert('エラー', 'ログアウトに失敗しました')
-            }
-          },
-        },
+        { text: t('common.cancel'), style: 'cancel' },
+        { text: t('auth.logout'), style: 'destructive', onPress: executeLogout },
       ],
     )
-  }
+  }, [executeLogout, t])
 
   const handleDeleteAccount = () => {
     Alert.alert(
-      'アカウント削除',
-      'アカウントを削除すると、すべてのデータが完全に削除されます。この操作は取り消せません。',
+      t('auth.deleteAccount'),
+      t('auth.deleteAccountConfirm'),
       [
-        { text: 'キャンセル', style: 'cancel' },
+        { text: t('common.cancel'), style: 'cancel' },
         {
-          text: '削除する',
+          text: t('common.delete'),
           style: 'destructive',
           onPress: async () => {
             setDeleting(true)
@@ -54,8 +64,8 @@ export const AccountScreen: React.FC = () => {
             } catch (err) {
               const message = err instanceof ApiError
                 ? err.message
-                : 'アカウントの削除に失敗しました。再度お試しください。'
-              Alert.alert('エラー', message)
+                : t('auth.deleteAccountFailed')
+              Alert.alert(t('auth.errors.generic'), message)
             } finally {
               setDeleting(false)
             }
@@ -72,10 +82,10 @@ export const AccountScreen: React.FC = () => {
       <View style={styles.content}>
         {/* ユーザー情報 */}
         <View style={styles.section}>
-          <Text style={styles.sectionTitle}>アカウント情報</Text>
+          <Text style={styles.sectionTitle}>{t('auth.email')}</Text>
           <View style={styles.infoCard}>
             <View style={styles.infoRow}>
-              <Text style={styles.infoLabel}>メールアドレス</Text>
+              <Text style={styles.infoLabel}>{t('auth.email')}</Text>
               <Text style={styles.infoValue}>{user?.email || '—'}</Text>
             </View>
             {loading && (
@@ -86,14 +96,23 @@ export const AccountScreen: React.FC = () => {
 
         {/* ログアウト */}
         <View style={styles.section}>
-          <TouchableOpacity style={styles.signOutButton} onPress={handleSignOut}>
-            <Text style={styles.signOutButtonText}>ログアウト</Text>
-          </TouchableOpacity>
+          <Pressable
+            style={[styles.signOutButton, isLoggingOut && styles.signOutButtonDisabled]}
+            onPress={handleSignOut}
+            disabled={isLoggingOut}
+            accessibilityRole="button"
+            accessibilityLabel={t('auth.logout')}
+            accessibilityHint={t('auth.logout')}
+          >
+            <Text style={styles.signOutButtonText}>
+              {isLoggingOut ? t('common.processing') : t('auth.logout')}
+            </Text>
+          </Pressable>
         </View>
 
         {/* アカウント削除 */}
         <View style={styles.section}>
-          <TouchableOpacity
+          <Pressable
             style={styles.deleteButton}
             onPress={handleDeleteAccount}
             disabled={deleting}
@@ -101,17 +120,17 @@ export const AccountScreen: React.FC = () => {
             {deleting ? (
               <ActivityIndicator color="#DC2626" />
             ) : (
-              <Text style={styles.deleteButtonText}>アカウントを削除</Text>
+              <Text style={styles.deleteButtonText}>{t('auth.deleteAccount')}</Text>
             )}
-          </TouchableOpacity>
+          </Pressable>
           <Text style={styles.deleteWarning}>
-            すべてのデータが完全に削除されます
+            {t('auth.deleteAccountConfirm').split('\n')[0]}
           </Text>
         </View>
 
         {/* アプリ情報 */}
         <View style={styles.footer}>
-          <Text style={styles.footerText}>SwimHub Scanner v{appVersion}</Text>
+          <Text style={styles.footerText}>{t('common.appName')} v{appVersion}</Text>
         </View>
       </View>
     </SafeAreaView>
@@ -161,17 +180,20 @@ const styles = StyleSheet.create({
     fontWeight: '500',
   },
   signOutButton: {
-    backgroundColor: '#ffffff',
-    borderRadius: 12,
-    padding: 14,
+    paddingVertical: 12,
+    paddingHorizontal: 16,
+    borderRadius: 8,
+    backgroundColor: '#DC2626',
     alignItems: 'center',
-    borderWidth: 1,
-    borderColor: '#FCA5A5',
+  },
+  signOutButtonDisabled: {
+    backgroundColor: '#F87171',
+    opacity: 0.6,
   },
   signOutButtonText: {
-    color: '#DC2626',
-    fontSize: 15,
+    fontSize: 16,
     fontWeight: '600',
+    color: '#FFFFFF',
   },
   deleteButton: {
     backgroundColor: '#ffffff',

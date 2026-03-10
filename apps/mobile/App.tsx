@@ -1,9 +1,11 @@
+import './lib/i18n'
 import React, { useEffect, useRef } from 'react'
 import { enableScreens } from 'react-native-screens'
 import { NavigationContainer } from '@react-navigation/native'
 import { StatusBar } from 'expo-status-bar'
 import { View, ActivityIndicator, StyleSheet, Text } from 'react-native'
 import { SafeAreaProvider } from 'react-native-safe-area-context'
+import { useTranslation } from 'react-i18next'
 import { AuthProvider, useAuth } from './contexts/AuthProvider'
 import { MainStack } from './navigation/MainStack'
 import { supabase } from './lib/supabase'
@@ -14,13 +16,14 @@ enableScreens()
  * Supabase未初期化時のエラー画面
  */
 const SupabaseErrorScreen: React.FC = () => {
+  const { t } = useTranslation()
   return (
     <View style={styles.errorContainer}>
-      <Text style={styles.errorTitle}>設定エラー</Text>
+      <Text style={styles.errorTitle}>{t('scanner.errors.configError', '設定エラー')}</Text>
       <Text style={styles.errorMessage}>
-        Supabaseの設定が正しく行われていません。
+        {t('scanner.errors.supabaseNotConfigured', 'Supabaseの設定が正しく行われていません。')}
         {'\n\n'}
-        アプリの設定を確認してください。
+        {t('scanner.errors.checkAppConfig', 'アプリの設定を確認してください。')}
       </Text>
     </View>
   )

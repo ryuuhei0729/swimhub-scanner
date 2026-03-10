@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Feather } from '@expo/vector-icons'
+import { useTranslation } from 'react-i18next'
 import { useGoogleAuth } from '@/hooks/useGoogleAuth'
 import { useAppleAuth } from '@/hooks/useAppleAuth'
 import { AppleLoginButton } from '@/components/auth/AppleLoginButton'
@@ -11,6 +12,7 @@ import { GoogleLoginButton } from '@/components/auth/GoogleLoginButton'
 import type { MainStackParamList } from '@/navigation/types'
 
 export const LoginMethodScreen: React.FC = () => {
+  const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>()
   const { signInWithGoogle, loading: googleLoading, error: googleError, clearError: clearGoogleError } = useGoogleAuth()
   const { signInWithApple, loading: appleLoading, error: appleError, clearError: clearAppleError, isAvailable: isAppleAvailable } = useAppleAuth()
@@ -41,7 +43,7 @@ export const LoginMethodScreen: React.FC = () => {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="戻る"
+          accessibilityLabel={t('common.back')}
         >
           <Feather name="arrow-left" size={24} color="#111827" />
         </Pressable>
@@ -53,8 +55,8 @@ export const LoginMethodScreen: React.FC = () => {
             source={require('@/assets/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.title}>ログイン</Text>
-          <Text style={styles.subtitle}>SwimHub Scannerへようこそ</Text>
+          <Text style={styles.title}>{t('auth.login')}</Text>
+          <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
         </View>
 
         {displayError && (
@@ -69,7 +71,7 @@ export const LoginMethodScreen: React.FC = () => {
               onPress={handleAppleLogin}
               loading={appleLoading}
               disabled={isLoading}
-              label="Appleでログイン"
+              label={t('auth.googleSignIn').replace('Google', 'Apple')}
             />
           )}
 
@@ -77,7 +79,7 @@ export const LoginMethodScreen: React.FC = () => {
             onPress={handleGoogleLogin}
             loading={googleLoading}
             disabled={isLoading}
-            label="Googleでログイン"
+            label={t('auth.googleSignIn')}
           />
 
           <Pressable
@@ -89,14 +91,14 @@ export const LoginMethodScreen: React.FC = () => {
             onPress={() => navigation.navigate('EmailLogin')}
             disabled={isLoading}
             accessibilityRole="button"
-            accessibilityLabel="Emailでログイン"
+            accessibilityLabel={t('auth.emailLogin')}
           >
             {isLoading ? (
               <ActivityIndicator color="#374151" size="small" />
             ) : (
               <View style={styles.emailButtonContent}>
                 <Feather name="mail" size={20} color="#374151" />
-                <Text style={styles.emailButtonText}>Emailでログイン</Text>
+                <Text style={styles.emailButtonText}>{t('auth.emailLogin')}</Text>
               </View>
             )}
           </Pressable>
@@ -106,10 +108,10 @@ export const LoginMethodScreen: React.FC = () => {
           style={styles.signupLink}
           onPress={() => navigation.navigate('EmailSignup')}
           accessibilityRole="button"
-          accessibilityLabel="アカウントを新規作成"
+          accessibilityLabel={t('auth.switchToSignUp')}
         >
           <Text style={styles.signupLinkText}>
-            アカウントをお持ちでない方は<Text style={styles.signupLinkBold}>新規登録</Text>
+            {t('auth.switchToSignUp')}
           </Text>
         </Pressable>
       </View>

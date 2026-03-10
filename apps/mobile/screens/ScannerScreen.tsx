@@ -19,6 +19,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import * as ImagePicker from 'expo-image-picker'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
+import { useTranslation } from 'react-i18next'
 import { getUserStatus, scanTimesheet, guestScanTimesheet, ApiError } from '@/lib/api-client'
 import { getGuestTokenBalance, consumeGuestToken } from '@/lib/guest-tokens'
 import { useAuth } from '@/contexts/AuthProvider'
@@ -38,6 +39,7 @@ import type { MainStackParamList } from '@/navigation/types'
 type Step = 'idle' | 'scanning' | 'result'
 
 export const ScannerScreen: React.FC = () => {
+  const { t } = useTranslation()
   const { isGuest, isAuthenticated } = useAuth()
   const navigation = useNavigation<NativeStackNavigationProp<MainStackParamList>>()
 
@@ -136,7 +138,7 @@ export const ScannerScreen: React.FC = () => {
     if (useCamera) {
       const permission = await ImagePicker.requestCameraPermissionsAsync()
       if (!permission.granted) {
-        Alert.alert('権限エラー', 'カメラへのアクセスが許可されていません')
+        Alert.alert(t('auth.errors.generic'), t('scanner.errors.cameraPermission', 'カメラへのアクセスが許可されていません'))
         return
       }
       result = await ImagePicker.launchCameraAsync(options)
@@ -151,14 +153,14 @@ export const ScannerScreen: React.FC = () => {
 
     // バリデーション
     if (!validateImageMimeType(mimeType)) {
-      setError('JPEG または PNG 形式の画像を使用してください')
+      setError(t('uploader.errors.invalidFormat'))
       return
     }
 
     if (asset.base64) {
       const size = estimateBase64Size(asset.base64)
       if (!validateImageSize(size)) {
-        setError('画像サイズは10MB以下にしてください')
+        setError(t('uploader.errors.tooLarge'))
         return
       }
     }
@@ -175,7 +177,7 @@ export const ScannerScreen: React.FC = () => {
     if (isGuest) {
       const success = await consumeGuestToken()
       if (!success) {
-        setError('無料お試し回数を使い切りました。アカウント登録すると引き続き利用できます。')
+        setError(t('scanner.errors.guestTokenExhausted'))
         return
       }
     }
@@ -215,29 +217,29 @@ export const ScannerScreen: React.FC = () => {
         switch (err.code) {
           case 'DAILY_LIMIT_EXCEEDED':
           case 'TOKEN_EXHAUSTED':
-            setError('本日の利用回数上限に達しました。明日また利用できます。')
+            setError(t('scanner.errors.dailyLimitExceeded'))
             break
           case 'SWIMMER_LIMIT_EXCEEDED':
-            setError('1回のスキャンで解析できるのは8名までです')
+            setError(t('scanner.errors.swimmerLimitExceeded'))
             break
           case 'PARSE_ERROR':
-            setError('画像からタイム情報を読み取れませんでした。鮮明なタイム記録表の画像を使用してください')
+            setError(t('scanner.errors.parseError'))
             break
           case 'API_ERROR':
-            setError('画像の解析に失敗しました。タイム記録表の画像であることを確認し、再度お試しください')
+            setError(t('scanner.errors.parseError'))
             break
           case 'IMAGE_ERROR':
             setError(err.message)
             break
           default:
-            setError('解析中にエラーが発生しました。再度お試しください')
+            setError(t('auth.errors.generic'))
         }
       } else {
         const isNetworkError = err instanceof TypeError && err.message?.includes('Network')
         setError(
           isNetworkError
-            ? '通信エラーが発生しました。ネットワーク接続を確認してください'
-            : '解析に失敗しました。再度お試しください'
+            ? t('scanner.errors.networkError')
+            : t('auth.errors.generic')
         )
       }
     }
@@ -257,10 +259,12 @@ export const ScannerScreen: React.FC = () => {
   }
 
   const showImagePickerOptions = () => {
+    const cameraLabel = t('scanner.upload.camera', '写真を撮る')
+    const libraryLabel = t('scanner.upload.library', 'ライブラリから選ぶ')
     if (Platform.OS === 'ios') {
       ActionSheetIOS.showActionSheetWithOptions(
         {
-          options: ['キャンセル', '写真を撮る', 'ライブラリから選ぶ'],
+          options: [t('common.cancel'), cameraLabel, libraryLabel],
           cancelButtonIndex: 0,
         },
         (buttonIndex) => {
@@ -269,10 +273,10 @@ export const ScannerScreen: React.FC = () => {
         },
       )
     } else {
-      Alert.alert('画像を選択', '', [
-        { text: '写真を撮る', onPress: () => pickImage(true) },
-        { text: 'ライブラリから選ぶ', onPress: () => pickImage(false) },
-        { text: 'キャンセル', style: 'cancel' },
+      Alert.alert(t('uploader.preview', '画像を選択'), '', [
+        { text: cameraLabel, onPress: () => pickImage(true) },
+        { text: libraryLabel, onPress: () => pickImage(false) },
+        { text: t('common.cancel'), style: 'cancel' },
       ])
     }
   }
@@ -302,8 +306,8 @@ export const ScannerScreen: React.FC = () => {
       <SafeAreaView style={styles.container} edges={['bottom']}>
         <View style={styles.scanningContainer}>
           <ActivityIndicator size="large" color="#2563EB" />
-          <Text style={styles.scanningText}>画像を解析しています...</Text>
-          <Text style={styles.scanningSubtext}>しばらくお待ちください</Text>
+          <Text style={styles.scanningText}>{t('scanner.scanning.analyzing')}</Text>
+          <Text style={styles.scanningSubtext}>{t('scanner.scanning.aiReading')}</Text>
         </View>
       </SafeAreaView>
     )
@@ -320,15 +324,15 @@ export const ScannerScreen: React.FC = () => {
           }
         >
           <View style={styles.menuInfo}>
-            <Text style={styles.menuTitle}>メニュー情報</Text>
+            <Text style={styles.menuTitle}>{t('result.menu')}</Text>
             <Text style={styles.menuDescription}>{menu.description}</Text>
             <View style={styles.menuDetails}>
-              <Text style={styles.menuDetail}>距離: {menu.distance}m</Text>
-              <Text style={styles.menuDetail}>本数: {menu.repCount}本</Text>
-              <Text style={styles.menuDetail}>セット: {menu.setCount}セット</Text>
+              <Text style={styles.menuDetail}>{t('result.distance')}: {menu.distance}m</Text>
+              <Text style={styles.menuDetail}>{t('result.repCount')}: {menu.repCount}{t('result.repHeader', { n: '' }).replace('', '').trim().slice(-1) === '目' ? '本' : ''}</Text>
+              <Text style={styles.menuDetail}>{t('result.setCount')}: {menu.setCount}{t('result.setHeader', { n: '' }).replace('', '').trim().slice(-1) === '目' ? 'セット' : ''}</Text>
               {menu.circle && (
                 <Text style={styles.menuDetail}>
-                  サークル: {menu.circle >= 60
+                  {t('result.circle')}: {menu.circle >= 60
                     ? `${Math.floor(menu.circle / 60)}分${menu.circle % 60 > 0 ? `${menu.circle % 60}秒` : ''}`
                     : `${menu.circle}秒`}
                 </Text>
@@ -341,7 +345,7 @@ export const ScannerScreen: React.FC = () => {
           <ExportSheet />
 
           <TouchableOpacity style={styles.resetButton} onPress={handleReset}>
-            <Text style={styles.resetButtonText}>新しい画像を解析する</Text>
+            <Text style={styles.resetButtonText}>{t('scanner.result.newScan')}</Text>
           </TouchableOpacity>
 
           {isGuest && (
@@ -350,7 +354,7 @@ export const ScannerScreen: React.FC = () => {
               onPress={() => navigation.navigate('GuestSignup')}
             >
               <Text style={styles.signupPromptText}>
-                アカウント登録してもっと使う
+                {t('scanner.result.registerMore')}
               </Text>
             </TouchableOpacity>
           )}
@@ -376,12 +380,12 @@ export const ScannerScreen: React.FC = () => {
           <View style={styles.statusBar}>
             {isGuest && guestTokens !== null && (
               <Text style={styles.statusText}>
-                お試し残り: {guestTokens}回
+                {t('scanner.status.guestRemaining')} {guestTokens}{t('scanner.status.guestUnit', '回')}
               </Text>
             )}
             {!isGuest && userStatus && displayTokens !== null && (
               <Text style={styles.statusText}>
-                残り: {displayTokens}回
+                {t('scanner.status.dailyRemaining')} {displayTokens}{t('scanner.status.dailyUnit', '回')}
               </Text>
             )}
           </View>
@@ -411,7 +415,7 @@ export const ScannerScreen: React.FC = () => {
               </TouchableOpacity>
               <View style={styles.changeImageHint}>
                 <Feather name="refresh-cw" size={14} color="#ffffff" />
-                <Text style={styles.changeImageHintText}>タップで変更</Text>
+                <Text style={styles.changeImageHintText}>{t('uploader.change')}</Text>
               </View>
             </TouchableOpacity>
           ) : (
@@ -421,8 +425,8 @@ export const ScannerScreen: React.FC = () => {
               activeOpacity={0.7}
             >
               <Feather name="camera" size={48} color="#9CA3AF" />
-              <Text style={styles.placeholderText}>タップして画像を選択</Text>
-              <Text style={styles.placeholderSubtext}>写真を撮る / ライブラリから選ぶ</Text>
+              <Text style={styles.placeholderText}>{t('uploader.dragDrop', 'タップして画像を選択')}</Text>
+              <Text style={styles.placeholderSubtext}>{t('uploader.format')}</Text>
             </TouchableOpacity>
           )}
         </View>
@@ -440,12 +444,12 @@ export const ScannerScreen: React.FC = () => {
             styles.scanButtonText,
             (!imageBase64 || !canScan) && styles.scanButtonTextDisabled,
           ]}>
-            解析する
+            {t('scanner.upload.scan')}
           </Text>
         </TouchableOpacity>
 
         {/* 記録表テンプレートボタン */}
-        <Text style={styles.templateLabel}>記録表テンプレートをダウンロード</Text>
+        <Text style={styles.templateLabel}>{t('scanner.upload.printTemplate')}</Text>
         <View style={styles.templateButtonRow}>
           <TouchableOpacity
             style={styles.templateButton}
@@ -461,7 +465,7 @@ export const ScannerScreen: React.FC = () => {
             activeOpacity={0.7}
           >
             <Feather name="image" size={18} color="#2563EB" />
-            <Text style={styles.templateButtonText}>画像</Text>
+            <Text style={styles.templateButtonText}>{t('export.image', '画像')}</Text>
           </TouchableOpacity>
         </View>
 
@@ -471,19 +475,18 @@ export const ScannerScreen: React.FC = () => {
             {isGuest ? (
               <>
                 <Text style={styles.limitWarningText}>
-                  無料トークンを使い切りました。
+                  {t('scanner.errors.guestTokenExhausted')}
                 </Text>
                 <TouchableOpacity
                   style={styles.signupButton}
                   onPress={() => navigation.navigate('GuestSignup')}
                 >
-                  <Text style={styles.signupButtonText}>アカウント登録してもっと使う</Text>
+                  <Text style={styles.signupButtonText}>{t('scanner.result.registerMore')}</Text>
                 </TouchableOpacity>
               </>
             ) : (
               <Text style={styles.limitWarningText}>
-                本日の利用回数上限に達しました。{'\n'}
-                明日また利用できます。
+                {t('scanner.errors.dailyLimitExceeded')}
               </Text>
             )}
           </View>
@@ -518,14 +521,14 @@ export const ScannerScreen: React.FC = () => {
                 onPress={shareTimesheetImage}
               >
                 <Feather name="download" size={22} color="#ffffff" />
-                <Text style={styles.modalShareText}>保存</Text>
+                <Text style={styles.modalShareText}>{t('scanner.upload.save', '保存')}</Text>
               </TouchableOpacity>
               <TouchableOpacity
                 style={styles.modalCloseButton}
                 onPress={() => setTemplatePreviewVisible(false)}
               >
                 <Feather name="x" size={22} color="#ffffff" />
-                <Text style={styles.modalCloseText}>閉じる</Text>
+                <Text style={styles.modalCloseText}>{t('common.close')}</Text>
               </TouchableOpacity>
             </View>
           </SafeAreaView>

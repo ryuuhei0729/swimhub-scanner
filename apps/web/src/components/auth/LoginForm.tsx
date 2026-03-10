@@ -1,17 +1,110 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter, useSearchParams } from "next/navigation";
+import { useRouter, useSearchParams, usePathname } from "next/navigation";
 import Image from "next/image";
 import Link from "next/link";
+import { useTranslation } from "react-i18next";
 import { useAuth } from "@/hooks/useAuth";
+import { LoadingSpinner } from "@/components/ui/LoadingSpinner";
+
+type AuthAction = "signin" | "signup";
+
+type AuthError = {
+  status?: number;
+  message?: string;
+  error_description?: string;
+  error?: string;
+};
 
 export function LoginForm() {
-  const { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, enterGuestMode } = useAuth();
+  const { t } = useTranslation();
+  const {
+    signInWithGoogle,
+    signInWithEmail,
+    signUpWithEmail,
+    enterGuestMode,
+  } = useAuth();
   const router = useRouter();
   const searchParams = useSearchParams();
+  const pathname = usePathname();
+  const locale = pathname.split("/")[1];
+
+  /**
+   * Format auth error messages using translation keys (OWASP-compliant)
+   */
+  function formatAuthError(err: unknown, action: AuthAction): string {
+    const errorObj: AuthError =
+      err && typeof err === "object" ? (err as AuthError) : {};
+    const status =
+      typeof errorObj.status === "number" ? errorObj.status : undefined;
+    const statusText = status ? ` [status: ${status}]` : "";
+    const errMsg =
+      (typeof errorObj.message === "string" ? errorObj.message : null) ||
+      (typeof errorObj.error_description === "string"
+        ? errorObj.error_description
+        : null) ||
+      (typeof errorObj.error === "string" ? errorObj.error : null) ||
+      t("auth.errors.unknown");
+
+    if (typeof errMsg === "string") {
+      const msg = errMsg.toLowerCase();
+
+      if (action === "signin") {
+        if (
+          msg.includes("invalid") &&
+          (msg.includes("credentials") || msg.includes("email"))
+        ) {
+          return t("auth.errors.invalidCredentials");
+        }
+        if (msg.includes("email not confirmed")) {
+          return t("auth.errors.emailNotConfirmed");
+        }
+        if (msg.includes("too many requests")) {
+          return t("auth.errors.tooManyRequests");
+        }
+      }
+
+      if (action === "signup") {
+        if (msg.includes("user already registered")) {
+          return t("auth.errors.alreadyRegistered");
+        }
+        const weakPwdRegex =
+          /\b(pass(word)?).*(weak|too short|at least|characters)\b/i;
+        if (
+          (msg.includes("password") && msg.includes("weak")) ||
+          msg.includes("too short") ||
+          (msg.includes("at least") && msg.includes("characters")) ||
+          (msg.includes("minimum") && msg.includes("characters")) ||
+          weakPwdRegex.test(errMsg)
+        ) {
+          return t("auth.errors.weakPassword");
+        }
+      }
+
+      if (msg.includes("captcha")) {
+        return t("auth.errors.captcha");
+      }
+      if (msg.includes("rate limit") || status === 429) {
+        return t("auth.errors.rateLimit");
+      }
+      if (msg.includes("network") || msg.includes("connection")) {
+        return t("auth.errors.network");
+      }
+    }
+
+    if (action === "signin" && process.env.NODE_ENV !== "development") {
+      return t("auth.errors.loginFailed");
+    }
+    return process.env.NODE_ENV === "development"
+      ? t("auth.errors.genericDev", { message: errMsg, status: statusText })
+      : t("auth.errors.generic");
+  }
+
   const [error, setError] = useState<string | null>(
-    searchParams.get("error") ? "ログインに失敗しました。もう一度お試しください。" : null,
+    searchParams.get("error")
+      ? t("auth.errors.loginFailedRetry")
+      : null,
   );
   const [loading, setLoading] = useState(false);
   const [email, setEmail] = useState("");
@@ -25,20 +118,8 @@ export function LoginForm() {
       setError(null);
       await signInWithGoogle();
     } catch (err) {
-      setError("Googleログインに失敗しました。もう一度お試しください。");
+      setError(t("auth.errors.googleFailed"));
       console.error("Google sign-in error:", err);
-      setLoading(false);
-    }
-  };
-
-  const handleAppleSignIn = async () => {
-    try {
-      setLoading(true);
-      setError(null);
-      await signInWithApple();
-    } catch (err) {
-      setError("Appleログインに失敗しました。もう一度お試しください。");
-      console.error("Apple sign-in error:", err);
       setLoading(false);
     }
   };
@@ -53,21 +134,10 @@ export function LoginForm() {
         setEmailSent(true);
       } else {
         await signInWithEmail(email, password);
-        router.push("/");
+        router.push(`/${locale}`);
       }
     } catch (err) {
-      const message = err instanceof Error ? err.message : "";
-      if (message.includes("Invalid login credentials")) {
-        setError("メールアドレスまたはパスワードが正しくありません。");
-      } else if (message.includes("already registered")) {
-        setError("このメールアドレスは既に登録されています。ログインしてください。");
-      } else {
-        setError(
-          isSignUp
-            ? "アカウント作成に失敗しました。もう一度お試しください。"
-            : "メールログインに失敗しました。もう一度お試しください。",
-        );
-      }
+      setError(formatAuthError(err, isSignUp ? "signup" : "signin"));
       console.error("Email auth error:", err);
     } finally {
       setLoading(false);
@@ -85,34 +155,54 @@ export function LoginForm() {
           className="mx-auto mb-3"
         />
         <h2 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 mb-2">
-          {isSignUp ? "アカウント作成" : "ログイン"}
+          {isSignUp ? t("auth.createAccount") : t("auth.login")}
         </h2>
         <p className="text-xs sm:text-sm text-gray-600">
-          {isSignUp ? "新しいアカウントを作成" : "手書きタイム記録表をAIで自動デジタル化"}
+          {isSignUp
+            ? t("auth.createNewAccount")
+            : t("auth.loginSubtitle")}
         </p>
       </div>
 
       {error && (
-        <div className="p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
+        <div className="mb-4 p-4 bg-red-50 border border-red-200 text-red-700 rounded-lg">
           <div className="flex items-start">
-            <svg className="w-5 h-5 text-red-400 mt-0.5 mr-3 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z" clipRule="evenodd" />
+            <svg
+              className="w-5 h-5 text-red-400 mt-0.5 mr-3 shrink-0"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zM8.707 7.293a1 1 0 00-1.414 1.414L8.586 10l-1.293 1.293a1 1 0 101.414 1.414L10 11.414l1.293 1.293a1 1 0 001.414-1.414L11.414 10l1.293-1.293a1 1 0 00-1.414-1.414L10 8.586 8.707 7.293z"
+                clipRule="evenodd"
+              />
             </svg>
-            <div className="text-sm leading-relaxed">{error}</div>
+            <div className="whitespace-pre-line text-sm leading-relaxed">
+              {error}
+            </div>
           </div>
         </div>
       )}
 
       {emailSent ? (
-        <div className="p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg">
+        <div className="mb-4 p-4 bg-green-50 border border-green-200 text-green-700 rounded-lg">
           <div className="flex items-start">
-            <svg className="w-5 h-5 text-green-400 mt-0.5 mr-3 shrink-0" fill="currentColor" viewBox="0 0 20 20">
-              <path fillRule="evenodd" d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z" clipRule="evenodd" />
+            <svg
+              className="w-5 h-5 text-green-400 mt-0.5 mr-3 shrink-0"
+              fill="currentColor"
+              viewBox="0 0 20 20"
+            >
+              <path
+                fillRule="evenodd"
+                d="M10 18a8 8 0 100-16 8 8 0 000 16zm3.707-9.293a1 1 0 00-1.414-1.414L9 10.586 7.707 9.293a1 1 0 00-1.414 1.414l2 2a1 1 0 001.414 0l4-4z"
+                clipRule="evenodd"
+              />
             </svg>
-            <div>
-              <p className="font-medium">確認メールを送信しました</p>
-              <p className="mt-1 text-sm">
-                メール内のリンクをクリックして、アカウントを有効化してください。
+            <div className="whitespace-pre-line text-sm leading-relaxed">
+              <p className="font-medium">{t("auth.confirmationSent")}</p>
+              <p className="mt-1">
+                {t("auth.confirmationSentDetail")}
               </p>
             </div>
           </div>
@@ -124,19 +214,27 @@ export function LoginForm() {
               setIsSignUp(false);
             }}
           >
-            ログイン画面に戻る
+            {t("auth.backToLogin")}
           </button>
         </div>
       ) : (
         <>
           <form onSubmit={handleEmailSubmit} className="space-y-4">
             <div>
-              <label htmlFor="email" className="block text-sm font-medium text-gray-700 mb-1">
-                メールアドレス
+              <label
+                htmlFor="email"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                {t("auth.email")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
+                  <svg
+                    className="h-5 w-5 text-gray-400"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
                     <path d="M2.003 5.884L10 9.882l7.997-3.998A2 2 0 0016 4H4a2 2 0 00-1.997 1.884z" />
                     <path d="M18 8.118l-8 4-8-4V14a2 2 0 002 2h12a2 2 0 002-2V8.118z" />
                   </svg>
@@ -154,13 +252,25 @@ export function LoginForm() {
               </div>
             </div>
             <div>
-              <label htmlFor="password" className="block text-sm font-medium text-gray-700 mb-1">
-                パスワード
+              <label
+                htmlFor="password"
+                className="block text-sm font-medium text-gray-700 mb-1"
+              >
+                {t("auth.password")}
               </label>
               <div className="relative">
                 <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none">
-                  <svg className="h-5 w-5 text-gray-400" xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 20" fill="currentColor">
-                    <path fillRule="evenodd" d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z" clipRule="evenodd" />
+                  <svg
+                    className="h-5 w-5 text-gray-400"
+                    xmlns="http://www.w3.org/2000/svg"
+                    viewBox="0 0 20 20"
+                    fill="currentColor"
+                  >
+                    <path
+                      fillRule="evenodd"
+                      d="M5 9V7a5 5 0 0110 0v2a2 2 0 012 2v5a2 2 0 01-2 2H5a2 2 0 01-2-2v-5a2 2 0 012-2zm8-2v2H7V7a3 3 0 016 0z"
+                      clipRule="evenodd"
+                    />
                   </svg>
                 </div>
                 <input
@@ -171,7 +281,7 @@ export function LoginForm() {
                   value={password}
                   onChange={(e) => setPassword(e.target.value)}
                   className="pl-10 block w-full rounded-lg border border-gray-300 shadow-sm focus:border-blue-500 focus:ring-blue-500 sm:text-sm py-3 pr-3 transition duration-150 ease-in-out"
-                  placeholder="6文字以上"
+                  placeholder={t("auth.passwordPlaceholder")}
                   disabled={loading}
                 />
               </div>
@@ -179,23 +289,30 @@ export function LoginForm() {
             <button
               type="submit"
               disabled={loading}
-              className="w-full flex justify-center py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transform transition duration-150 ease-in-out hover:scale-[1.02] shadow-md"
+              className="w-full flex justify-center items-center gap-2 py-3 px-4 border border-transparent text-sm font-medium rounded-lg text-white bg-blue-600 hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 disabled:opacity-50 disabled:cursor-not-allowed transform transition duration-150 ease-in-out hover:scale-[1.02] shadow-md"
             >
-              {loading ? "処理中..." : isSignUp ? "アカウント作成" : "メールでログイン"}
+              {loading ? (
+                <>
+                  <LoadingSpinner className="h-5 w-5" />
+                  <span>{t("common.processing")}</span>
+                </>
+              ) : isSignUp ? (
+                t("auth.createAccount")
+              ) : (
+                t("auth.emailLogin")
+              )}
             </button>
           </form>
 
-          {/* 区切り線 */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300" />
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-gray-500">または</span>
+              <span className="px-2 bg-white text-gray-500">{t("common.or")}</span>
             </div>
           </div>
 
-          {/* OAuth ボタン */}
           <div className="space-y-3">
             <button
               type="button"
@@ -221,42 +338,28 @@ export function LoginForm() {
                   fill="#EA4335"
                 />
               </svg>
-              Google で{isSignUp ? "サインアップ" : "ログイン"}
-            </button>
-
-            <button
-              type="button"
-              onClick={handleAppleSignIn}
-              disabled={loading}
-              className="w-full flex items-center justify-center gap-3 py-3 px-4 rounded-lg text-sm font-medium text-white bg-black hover:bg-gray-800 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-gray-500 disabled:opacity-50 disabled:cursor-not-allowed transition duration-150 ease-in-out"
-            >
-              <svg className="h-5 w-5" viewBox="0 0 24 24" fill="currentColor">
-                <path d="M17.05 20.28c-.98.95-2.05.88-3.08.4-1.09-.5-2.08-.48-3.24 0-1.44.62-2.2.44-3.06-.4C2.79 15.25 3.51 7.59 9.05 7.31c1.35.07 2.29.74 3.08.8 1.18-.24 2.31-.93 3.57-.84 1.51.12 2.65.72 3.4 1.8-3.12 1.87-2.38 5.98.48 7.13-.57 1.5-1.31 2.99-2.54 4.09zM12.03 7.25c-.15-2.23 1.66-4.07 3.74-4.25.29 2.58-2.34 4.5-3.74 4.25z" />
-              </svg>
-              Apple で{isSignUp ? "サインアップ" : "ログイン"}
+              {isSignUp ? t("auth.googleSignUp") : t("auth.googleSignIn")}
             </button>
           </div>
 
-          {/* 区切り線 */}
           <div className="relative">
             <div className="absolute inset-0 flex items-center">
               <div className="w-full border-t border-gray-300" />
             </div>
             <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-gray-500">または</span>
+              <span className="px-2 bg-white text-gray-500">{t("common.or")}</span>
             </div>
           </div>
 
-          {/* ゲストとして利用 */}
           <button
             type="button"
             onClick={() => {
               enterGuestMode();
-              router.replace("/");
+              router.replace(`/${locale}`);
             }}
             className="w-full py-3 px-4 rounded-lg text-sm font-medium text-gray-500 border border-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out"
           >
-            ログインせずに試す（無料3回）
+            {t("auth.guestMode")}
           </button>
 
           <div className="text-center">
@@ -269,23 +372,29 @@ export function LoginForm() {
               className="text-blue-600 hover:text-blue-800 text-sm font-medium transition duration-150 ease-in-out"
             >
               {isSignUp
-                ? "すでにアカウントをお持ちの方はこちら"
-                : "アカウントをお持ちでない方はこちら"}
+                ? t("auth.switchToSignIn")
+                : t("auth.switchToSignUp")}
             </button>
           </div>
         </>
       )}
 
       <p className="text-center text-xs text-gray-500">
-        ログインすることで、
-        <Link href="/terms" className="text-blue-600 underline hover:text-blue-800">
-          利用規約
+        {t("auth.termsAgree").split(t("auth.termsLink"))[0]}
+        <Link
+          href={`/${locale}/terms`}
+          className="text-blue-600 underline hover:text-blue-800"
+        >
+          {t("auth.termsLink")}
         </Link>
-        および
-        <Link href="/privacy" className="text-blue-600 underline hover:text-blue-800">
-          プライバシーポリシー
+        {t("auth.termsAgree").split(t("auth.termsLink"))[1]?.split(t("auth.privacyLink"))[0]}
+        <Link
+          href={`/${locale}/privacy`}
+          className="text-blue-600 underline hover:text-blue-800"
+        >
+          {t("auth.privacyLink")}
         </Link>
-        に同意したものとします。
+        {t("auth.termsAgree").split(t("auth.privacyLink"))[1]}
       </p>
     </div>
   );

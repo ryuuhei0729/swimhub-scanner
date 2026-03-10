@@ -4,6 +4,7 @@ import { SafeAreaView } from 'react-native-safe-area-context'
 import { useNavigation } from '@react-navigation/native'
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack'
 import { Feather } from '@expo/vector-icons'
+import { useTranslation } from 'react-i18next'
 import { useGoogleAuth } from '@/hooks/useGoogleAuth'
 import { useAppleAuth } from '@/hooks/useAppleAuth'
 import { AppleLoginButton } from '@/components/auth/AppleLoginButton'
@@ -11,6 +12,7 @@ import { GoogleLoginButton } from '@/components/auth/GoogleLoginButton'
 import type { AuthStackParamList } from '@/navigation/types'
 
 export const GetStartedScreen: React.FC = () => {
+  const { t } = useTranslation()
   const navigation = useNavigation<NativeStackNavigationProp<AuthStackParamList>>()
   const { signInWithGoogle, loading: googleLoading, error: googleError, clearError: clearGoogleError } = useGoogleAuth()
   const { signInWithApple, loading: appleLoading, error: appleError, clearError: clearAppleError, isAvailable: isAppleAvailable } = useAppleAuth()
@@ -41,7 +43,7 @@ export const GetStartedScreen: React.FC = () => {
           style={styles.backButton}
           onPress={() => navigation.goBack()}
           accessibilityRole="button"
-          accessibilityLabel="戻る"
+          accessibilityLabel={t('common.back')}
         >
           <Feather name="arrow-left" size={24} color="#111827" />
         </Pressable>
@@ -53,8 +55,8 @@ export const GetStartedScreen: React.FC = () => {
             source={require('@/assets/icon.png')}
             style={styles.appIcon}
           />
-          <Text style={styles.title}>アカウント作成</Text>
-          <Text style={styles.subtitle}>SwimHub Scannerを始めましょう</Text>
+          <Text style={styles.title}>{t('auth.createAccount')}</Text>
+          <Text style={styles.subtitle}>{t('auth.loginSubtitle')}</Text>
         </View>
 
         {displayError && (
@@ -69,7 +71,7 @@ export const GetStartedScreen: React.FC = () => {
               onPress={handleAppleSignup}
               loading={appleLoading}
               disabled={isLoading}
-              label="Appleで作成"
+              label={t('auth.googleSignUp').replace('Google', 'Apple')}
             />
           )}
 
@@ -77,7 +79,7 @@ export const GetStartedScreen: React.FC = () => {
             onPress={handleGoogleSignup}
             loading={googleLoading}
             disabled={isLoading}
-            label="Googleで作成"
+            label={t('auth.googleSignUp')}
           />
 
           <Pressable
@@ -89,14 +91,14 @@ export const GetStartedScreen: React.FC = () => {
             onPress={() => navigation.navigate('EmailSignup')}
             disabled={isLoading}
             accessibilityRole="button"
-            accessibilityLabel="Emailで作成"
+            accessibilityLabel={t('auth.emailLogin').replace(t('auth.login'), t('auth.createAccount'))}
           >
             {isLoading ? (
               <ActivityIndicator color="#374151" size="small" />
             ) : (
               <View style={styles.emailButtonContent}>
                 <Feather name="mail" size={20} color="#374151" />
-                <Text style={styles.emailButtonText}>Emailで作成</Text>
+                <Text style={styles.emailButtonText}>{t('auth.emailLogin').replace(t('auth.login'), t('auth.createAccount'))}</Text>
               </View>
             )}
           </Pressable>
@@ -105,21 +107,21 @@ export const GetStartedScreen: React.FC = () => {
 
       <View style={styles.legalContainer}>
         <Text style={styles.legalText}>
-          続行することで、
+          {t('auth.termsAgree').split(t('auth.termsLink'))[0]}
           <Text
             style={styles.legalLink}
             onPress={() => Linking.openURL('https://scanner.swim-hub.app/terms')}
           >
-            利用規約
+            {t('auth.termsLink')}
           </Text>
-          と
+          {t('common.or', 'と')}
           <Text
             style={styles.legalLink}
             onPress={() => Linking.openURL('https://scanner.swim-hub.app/privacy')}
           >
-            プライバシーポリシー
+            {t('auth.privacyLink')}
           </Text>
-          に同意したものとみなされます。
+          {t('auth.termsAgree').split(t('auth.privacyLink'))[1] || ''}
         </Text>
       </View>
     </SafeAreaView>
