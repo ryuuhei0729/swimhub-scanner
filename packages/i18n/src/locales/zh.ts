@@ -482,6 +482,24 @@ const zh: TranslationShape = {
     timerDesc: "在视频上叠加计时",
     scannerDesc: "用 AI 解析手写计时记录表",
   },
+  scannerHandoff: {
+    send: "发送到 SwimHub",
+    sendHint: "在 SwimHub 中选择团队或自己的练习并保存",
+    sendHintWeb: "网页版会导入到团队的练习记录（导入到自己的练习记录请使用 SwimHub 应用）",
+    loginRequired: "发送到 SwimHub 需要先登录",
+    goToLogin: "登录",
+    goToSignUp: "注册",
+    sendingAccount: "发送账号: {{email}}",
+    freePlanLimitNote: "SwimHub 免费方案每个菜单最多 18 条。超出的部分不会被导入",
+    sendFailed: "发送失败。请检查网络后重试",
+    permissionDenied: "此账号无法发送",
+    appNotInstalledIos: "未安装 SwimHub 应用。将打开 App Store",
+    appNotInstalledAndroid: "SwimHub 应用（Android 版）正在准备中",
+    continueSend: "继续发送",
+    openInSwimHub: "在 SwimHub 中打开",
+    extraTimesDropped: "超出表格趟数的成绩不会被发送",
+    invalidPayload: "此分析结果的格式无法发送到 SwimHub",
+  },
 };
 
 export default zh;

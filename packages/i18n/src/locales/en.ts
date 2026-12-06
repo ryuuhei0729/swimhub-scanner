@@ -489,6 +489,24 @@ const en: TranslationShape = {
     timerDesc: "Overlay times on video",
     scannerDesc: "Analyze handwritten time sheets with AI",
   },
+  scannerHandoff: {
+    send: "Send to SwimHub",
+    sendHint: "Choose a team or your own practice in SwimHub and save it",
+    sendHintWeb: "On the web, results are imported into a team's practice log (to import into your own practice log, use the SwimHub app)",
+    loginRequired: "Log in to send to SwimHub",
+    goToLogin: "Log in",
+    goToSignUp: "Sign up",
+    sendingAccount: "Sending account: {{email}}",
+    freePlanLimitNote: "On SwimHub's free plan, each menu can hold up to 18 times. Any beyond that will not be imported",
+    sendFailed: "Could not send. Check your connection and try again",
+    permissionDenied: "This account cannot send",
+    appNotInstalledIos: "The SwimHub app is not installed. Opening the App Store",
+    appNotInstalledAndroid: "The SwimHub app (Android) is coming soon",
+    continueSend: "Continue sending",
+    openInSwimHub: "Open in SwimHub",
+    extraTimesDropped: "Times beyond the number of reps in the table will not be sent",
+    invalidPayload: "This result cannot be sent to SwimHub in its current form",
+  },
 };
 
 export default en;

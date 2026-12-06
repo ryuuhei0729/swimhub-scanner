@@ -10,6 +10,7 @@ import type { TFunction } from "i18next";
 import { useAuth } from "@/hooks/useAuth";
 import { PLAN_LIMITS } from "@swimhub-scanner/shared";
 import { validatePassword, type PasswordChecks } from "@/lib/passwordValidator";
+import { getSafeRedirectPath, REDIRECT_TO_QUERY_PARAM } from "@/lib/redirectTo";
 import { getLastLoginMethod, type LoginMethod } from "@/lib/lastLoginMethod";
 import { LastUsedBadge } from "./LastUsedBadge";
 
@@ -114,7 +115,8 @@ export function LoginForm() {
         setEmailSent(true);
       } else {
         await signInWithEmail(email, password);
-        router.push(`/${locale}`);
+        // redirect_to (同一オリジンの相対パスだけ) があれば元の画面へ戻る
+        router.push(getSafeRedirectPath(searchParams.get(REDIRECT_TO_QUERY_PARAM)) ?? `/${locale}`);
       }
     } catch (err) {
       const message = err instanceof Error ? err.message : "";
