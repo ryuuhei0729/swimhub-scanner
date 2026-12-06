@@ -261,6 +261,7 @@ const ja = {
     remainingCountShort: "残り {{count}}回",
     perDay: "/ 1回",
     registerForDaily: "アカウント登録すると毎日無料で使えます",
+    loginToScan: "読み取りを始めるにはログインしてください。無料アカウントで毎日使えます",
     unlimited: "回数無制限",
     dailyReset: "毎日0:00にリセットされます",
     discardTitle: "解析結果の破棄",

@@ -274,6 +274,7 @@ const de: TranslationShape = {
     remainingCountShort: "{{count}} verbleibend",
     perDay: "/ 1 Scan",
     registerForDaily: "Erstellen Sie ein Konto, um es täglich kostenlos zu nutzen",
+    loginToScan: "Melden Sie sich an, um mit dem Scannen zu beginnen. Mit einem kostenlosen Konto können Sie täglich scannen",
     unlimited: "Unbegrenzte Scans",
     dailyReset: "Wird täglich um Mitternacht zurückgesetzt",
     discardTitle: "Ergebnisse verwerfen",
