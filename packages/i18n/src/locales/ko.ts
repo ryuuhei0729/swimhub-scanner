@@ -491,6 +491,24 @@ const ko: TranslationShape = {
     timerDesc: "동영상에 기록 오버레이",
     scannerDesc: "손으로 쓴 기록표를 AI로 분석",
   },
+  scannerHandoff: {
+    send: "SwimHub로 보내기",
+    sendHint: "SwimHub에서 팀 또는 내 연습을 선택해 저장합니다",
+    sendHintWeb: "웹에서는 팀의 연습 기록으로 가져옵니다 (내 연습 기록으로는 SwimHub 앱에서 가져오세요)",
+    loginRequired: "SwimHub로 보내려면 로그인이 필요합니다",
+    goToLogin: "로그인",
+    goToSignUp: "회원가입",
+    sendingAccount: "보내는 계정: {{email}}",
+    freePlanLimitNote: "SwimHub 무료 플랜에서는 메뉴당 18건까지입니다. 초과한 분은 가져오지 않습니다",
+    sendFailed: "보내지 못했습니다. 통신 상태를 확인하고 다시 시도해 주세요",
+    permissionDenied: "이 계정으로는 보낼 수 없습니다",
+    appNotInstalledIos: "SwimHub 앱이 설치되어 있지 않습니다. App Store를 엽니다",
+    appNotInstalledAndroid: "SwimHub 앱(Android 버전)은 현재 준비 중입니다",
+    continueSend: "계속 보내기",
+    openInSwimHub: "SwimHub에서 열기",
+    extraTimesDropped: "표의 횟수를 초과하는 기록은 전송되지 않습니다",
+    invalidPayload: "이 분석 결과는 SwimHub로 보낼 수 있는 형식이 아닙니다",
+  },
 };
 
 export default ko;

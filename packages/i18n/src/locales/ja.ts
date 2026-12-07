@@ -492,6 +492,24 @@ const ja = {
     timerDesc: "動画にタイムをオーバーレイ",
     scannerDesc: "手書きの記録表をAIで解析",
   },
+  scannerHandoff: {
+    send: "SwimHub に送る",
+    sendHint: "SwimHub でチームか自分の練習を選んで保存します",
+    sendHintWeb: "Web ではチームの練習記録に取り込みます（自分の練習記録へは SwimHub アプリから）",
+    loginRequired: "SwimHub に送るにはログインが必要です",
+    goToLogin: "ログイン",
+    goToSignUp: "新規登録",
+    sendingAccount: "送信先アカウント: {{email}}",
+    freePlanLimitNote: "SwimHub の無料プランでは 1 メニューあたり 18 件までです。超えた分は取り込まれません",
+    sendFailed: "送信できませんでした。通信を確かめてもう一度お試しください",
+    permissionDenied: "このアカウントでは送れません",
+    appNotInstalledIos: "SwimHub アプリが入っていません。App Store を開きます",
+    appNotInstalledAndroid: "SwimHub アプリ（Android 版）は現在準備中です",
+    continueSend: "送信を続ける",
+    openInSwimHub: "SwimHub で開く",
+    extraTimesDropped: "表の本数を超えるタイムは送られません",
+    invalidPayload: "この解析結果は SwimHub に送れる形になっていません",
+  },
 } as const;
 
 export type TranslationResource = typeof ja;

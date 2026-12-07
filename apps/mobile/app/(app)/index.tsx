@@ -43,6 +43,7 @@ import {
 import type { UserStatusResponse } from "@swimhub-scanner/shared";
 import { ResultTable } from "@/components/scanner/ResultTable";
 import { ExportSheet } from "@/components/scanner/ExportSheet";
+import { SendToSwimHub } from "@/components/scanner/SendToSwimHub";
 import {
   createInterstitialAdController,
   isAdsConfigured,
@@ -61,7 +62,10 @@ export default function ScannerScreen() {
   const { user, isGuest, isAuthenticated, subscription } = useAuth();
   const router = useRouter();
 
-  const [step, setStep] = useState<Step>("idle");
+  // ログインから戻って画面が作り直されても (AuthGate の replace など)、store に結果があれば結果画面から始める
+  const [step, setStep] = useState<Step>(() =>
+    useScanResultStore.getState().menu !== null ? "result" : "idle",
+  );
   const [imageUri, setImageUri] = useState<string | null>(null);
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imageMimeType, setImageMimeType] = useState<string>("image/jpeg");
@@ -493,6 +497,7 @@ export default function ScannerScreen() {
           {swimmers.length > 0 ? (
             <>
               <ResultTable />
+              <SendToSwimHub />
               <ExportSheet />
             </>
           ) : (

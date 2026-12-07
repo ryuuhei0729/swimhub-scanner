@@ -4,11 +4,26 @@ import { createContext, useCallback, useEffect, useRef, useMemo, useState, type 
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthState } from "@swimhub-scanner/shared/hooks";
 import { LOGIN_METHOD_QUERY_PARAM, setLastLoginMethod } from "@/lib/lastLoginMethod";
+import { getSafeRedirectPath, REDIRECT_TO_QUERY_PARAM } from "@/lib/redirectTo";
 import type { ScannerWebAuthContextValue, SubscriptionInfo } from "@swimhub-scanner/shared/types/auth";
 
 export type AuthContextValue = ScannerWebAuthContextValue;
 
 export const AuthContext = createContext<AuthContextValue | null>(null);
+
+/**
+ * OAuth のコールバック URL。ログイン画面の redirect_to (検証済みのものだけ) を載せて、
+ * ログイン後に元の画面へ戻れるようにする。無いときは従来の URL のまま
+ */
+function buildOAuthRedirectTo(method: "google" | "apple"): string {
+  const url = new URL(`${window.location.origin}/api/auth/callback`);
+  url.searchParams.set(LOGIN_METHOD_QUERY_PARAM, method);
+  const redirectTo = getSafeRedirectPath(
+    new URLSearchParams(window.location.search).get(REDIRECT_TO_QUERY_PARAM),
+  );
+  if (redirectTo) url.searchParams.set(REDIRECT_TO_QUERY_PARAM, redirectTo);
+  return url.toString();
+}
 
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getSupabaseBrowserClient() ?? null, []);
@@ -93,7 +108,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       provider: "google",
       options: {
         // login_method はコールバックがセッション確立時に「直近で利用」を記録するために使う
-        redirectTo: `${window.location.origin}/api/auth/callback?${LOGIN_METHOD_QUERY_PARAM}=google`,
+        redirectTo: buildOAuthRedirectTo("google"),
       },
     });
     if (error) throw error;
@@ -105,7 +120,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       provider: "apple",
       options: {
         // login_method はコールバックがセッション確立時に「直近で利用」を記録するために使う
-        redirectTo: `${window.location.origin}/api/auth/callback?${LOGIN_METHOD_QUERY_PARAM}=apple`,
+        redirectTo: buildOAuthRedirectTo("apple"),
       },
     });
     if (error) throw error;

@@ -508,6 +508,24 @@ const de: TranslationShape = {
     timerDesc: "Zeiten über Videos einblenden",
     scannerDesc: "Handgeschriebene Zeitenlisten mit KI analysieren",
   },
+  scannerHandoff: {
+    send: "An SwimHub senden",
+    sendHint: "Wähle in SwimHub ein Team oder dein eigenes Training und speichere es",
+    sendHintWeb: "Im Web wird das Ergebnis in das Trainingsprotokoll eines Teams übernommen (für dein eigenes Trainingsprotokoll nutze die SwimHub-App)",
+    loginRequired: "Zum Senden an SwimHub ist eine Anmeldung nötig",
+    goToLogin: "Anmelden",
+    goToSignUp: "Registrieren",
+    sendingAccount: "Sendendes Konto: {{email}}",
+    freePlanLimitNote: "Im kostenlosen Tarif von SwimHub sind pro Menü bis zu 18 Zeiten möglich. Weitere Zeiten werden nicht übernommen",
+    sendFailed: "Senden fehlgeschlagen. Prüfe deine Verbindung und versuche es erneut",
+    permissionDenied: "Mit diesem Konto kann nicht gesendet werden",
+    appNotInstalledIos: "Die SwimHub-App ist nicht installiert. Der App Store wird geöffnet",
+    appNotInstalledAndroid: "Die SwimHub-App (Android) ist derzeit in Vorbereitung",
+    continueSend: "Weiter senden",
+    openInSwimHub: "In SwimHub öffnen",
+    extraTimesDropped: "Zeiten über die Anzahl der Wiederholungen in der Tabelle hinaus werden nicht gesendet",
+    invalidPayload: "Dieses Ergebnis kann in dieser Form nicht an SwimHub gesendet werden",
+  },
 };
 
 export default de;
