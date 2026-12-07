@@ -262,6 +262,7 @@ const ko: TranslationShape = {
     remainingCountShort: "{{count}}회 남음",
     perDay: "/ 1회 스캔",
     registerForDaily: "계정을 만들면 매일 무료로 사용할 수 있습니다",
+    loginToScan: "스캔을 시작하려면 로그인하세요. 무료 계정으로 매일 사용할 수 있습니다",
     unlimited: "무제한 스캔",
     dailyReset: "매일 자정에 초기화",
     discardTitle: "결과 삭제",

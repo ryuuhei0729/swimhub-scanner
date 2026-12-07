@@ -28,9 +28,7 @@ function buildOAuthRedirectTo(method: "google" | "apple"): string {
 export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getSupabaseBrowserClient() ?? null, []);
   const { user, loading } = useAuthState(supabase);
-  const [isGuest, setIsGuest] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
-  const wasGuestRef = useRef(false);
 
   // サブスクリプション情報を取得
   const fetchSubscription = useCallback(
@@ -89,7 +87,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     setSubscription(sub);
   }, [user, fetchSubscription]);
 
-  // ユーザーが変わったらサブスクリプション情報を取得 & ゲストモード解除
+  // ユーザーが変わったらサブスクリプション情報を取得
   const prevUserIdRef = useRef<string | null>(null);
   useEffect(() => {
     const userId = user?.id ?? null;
@@ -97,12 +95,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     prevUserIdRef.current = userId;
 
     if (userId) {
-      // ゲストからログインした場合、ゲストモードを解除
-      if (wasGuestRef.current) {
-        wasGuestRef.current = false;
-        // コールバック経由で setState を呼ぶことで同期的な setState を回避
-        Promise.resolve().then(() => setIsGuest(false));
-      }
       fetchSubscription(userId).then(setSubscription);
     } else {
       // ユーザーがログアウトした場合はコールバック経由でリセット
@@ -159,16 +151,6 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     // scope: 'local' でサーバーへのリクエストをスキップし、ローカルセッションのみ破棄
     // サーバー不到達時の ERR_CONNECTION_REFUSED を防止
     await supabase.auth.signOut({ scope: "local" });
-    setIsGuest(false);
-  }, []);
-
-  const enterGuestMode = useCallback(() => {
-    wasGuestRef.current = true;
-    setIsGuest(true);
-  }, []);
-
-  const exitGuestMode = useCallback(() => {
-    setIsGuest(false);
   }, []);
 
   return (
@@ -177,15 +159,12 @@ export function AuthProvider({ children }: { children: ReactNode }) {
         user,
         loading,
         isAuthenticated: !!user,
-        isGuest,
         subscription,
         signInWithGoogle,
         signInWithApple,
         signInWithEmail,
         signUpWithEmail,
         signOut,
-        enterGuestMode,
-        exitGuestMode,
         refreshSubscription,
       }}
     >

@@ -7,7 +7,8 @@
  * - 文言は t のモックでキーをそのまま出す (キー一覧は報告を参照)
  * - ImageUploader / ResultTable / ExportButtons はスタブ。ResultTable のスタブは onDataChange を
  *   呼ぶボタンを持ち、結果画面での「編集」を表す (中身のテストは ResultTable 側の責務)
- * - ゲストの退避先は sessionStorage の "scannerHandoffPending" (QA が Phase A で決めた名前)
+ * - ログインが切れたときの退避先は sessionStorage の "scannerHandoffPending" (QA が Phase A で決めた名前)
+ * - Web はゲスト利用なし。未ログインでは読み取れないので、ログインを促すのは結果画面にいる間にログインが切れた場合
  * - PM 裁定 (Contract §7.1) を反映: 超過タイムは捨てて送る / 弾いたときの文言 / 失敗時はタブを閉じてリンクなし /
  *   退避は復元時に消し、buildScannerHandoffPayload を通らなければ捨てる / 新規登録もログインと同じ行き先
  */
@@ -50,7 +51,6 @@ type MockAuth = {
   user: { id: string; email: string } | null;
   loading: boolean;
   isAuthenticated: boolean;
-  isGuest: boolean;
   subscription: SubscriptionInfo | null;
 };
 let mockAuth: MockAuth;
@@ -62,11 +62,6 @@ vi.mock("@/components/ui/PullToRefresh", () => ({
   PullToRefresh: ({ children }: { children: React.ReactNode }) => <div>{children}</div>,
 }));
 vi.mock("@/lib/timesheet-print", () => ({ openTimesheetPrintWindow: vi.fn() }));
-vi.mock("@/lib/guest-daily-limit", () => ({
-  canGuestUseToday: vi.fn(() => true),
-  markGuestUsedToday: vi.fn(),
-  getGuestTodayCount: vi.fn(() => 0),
-}));
 vi.mock("../ImageUploader", () => ({
   ImageUploader: ({ onImageSelect }: { onImageSelect: (b: string, m: "image/png") => void }) => (
     <button type="button" data-testid="stub-pick-image" onClick={() => onImageSelect("aGVsbG8=", "image/png")}>
@@ -165,14 +160,11 @@ const PREMIUM: SubscriptionInfo = {
 };
 
 function loggedIn(subscription: SubscriptionInfo | null = FREE): MockAuth {
-  return { user: { id: "user-1", email: EMAIL }, loading: false, isAuthenticated: true, isGuest: false, subscription };
+  return { user: { id: "user-1", email: EMAIL }, loading: false, isAuthenticated: true, subscription };
 }
-/** ゲストでもログイン済みでもない (web の isGuest は保存されないので、ページを読み直すとこの状態になる) */
+/** ログインしていない (結果画面にいる間にログインが切れた、ログイン画面から戻ったがログインしていない) */
 function signedOut(): MockAuth {
-  return { user: null, loading: false, isAuthenticated: false, isGuest: false, subscription: null };
-}
-function guest(): MockAuth {
-  return { user: null, loading: false, isAuthenticated: false, isGuest: true, subscription: null };
+  return { user: null, loading: false, isAuthenticated: false, subscription: null };
 }
 
 function times(n: number, start = 65): (number | null)[] {
@@ -227,12 +219,13 @@ function installFetch() {
 /** 画像を選んで解析し、結果画面まで進める */
 async function reachResult(result: ScanTimesheetResponse = sampleResult()) {
   scanResponse = result;
-  render(<ScannerFlow />);
+  const view = render(<ScannerFlow />);
   fireEvent.click(screen.getByTestId("stub-pick-image"));
   const scanButton = await screen.findByRole("button", { name: "scanner.scan" });
   await waitFor(() => expect(scanButton).not.toBeDisabled());
   fireEvent.click(scanButton);
   await screen.findByTestId("result-table-stub");
+  return view;
 }
 
 function sendButton() {
@@ -672,7 +665,7 @@ describe("再送 (§4 53)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// SW2 / §4 55: ゲストの退避とログイン後の復元
+// SW2 / §4 55: ログインが切れたときの退避とログイン後の復元
 // ---------------------------------------------------------------------------
 
 /**
@@ -698,13 +691,17 @@ function navigationTargetOf(el: HTMLElement): string | null {
   return last ? String(last[0]) : null;
 }
 
-describe("ゲスト (SW2 / §4 33・55)", () => {
-  beforeEach(() => {
-    mockAuth = guest();
-  });
+describe("結果画面にいる間にログインが切れた (SW2 / §4 33・55)", () => {
+  /** ログインして結果画面まで進めた後、ログインが切れた状態にする */
+  async function reachResultThenSignOut(result: ScanTimesheetResponse = sampleResult()) {
+    const { rerender } = await reachResult(result);
+    mockAuth = signedOut();
+    rerender(<ScannerFlow />);
+    await screen.findByTestId("result-table-stub");
+  }
 
   it("押すとログインを促し、送信もタブを開くこともしない", async () => {
-    await reachResult();
+    await reachResultThenSignOut();
     fireEvent.click(sendButton());
     expect(await screen.findByText("scannerHandoff.loginRequired")).toBeInTheDocument();
     expect(mockInsert).not.toHaveBeenCalled();
@@ -713,7 +710,7 @@ describe("ゲスト (SW2 / §4 33・55)", () => {
 
   it("ログインへ行く前に { menu, swimmers, handoffId } を sessionStorage に退避する", async () => {
     const result = sampleResult();
-    await reachResult(result);
+    await reachResultThenSignOut(result);
     fireEvent.click(screen.getByTestId("stub-edit"));
     fireEvent.click(sendButton());
     const login = await screen.findByText("scannerHandoff.goToLogin");
@@ -728,7 +725,7 @@ describe("ゲスト (SW2 / §4 33・55)", () => {
   });
 
   it("新規登録もログインと同じ行き先 (/{locale}/login?redirect_to=/{locale}) で、行く前に退避する (§7.1-6)", async () => {
-    await reachResult();
+    await reachResultThenSignOut();
     fireEvent.click(sendButton());
     const signUp = await screen.findByText("scannerHandoff.goToSignUp");
     clickWithoutNavigation(signUp);
@@ -742,7 +739,7 @@ describe("ゲスト (SW2 / §4 33・55)", () => {
   });
 
   it("ログインの行き先は /{locale}/login?redirect_to=/{locale} (結果画面に戻る)", async () => {
-    await reachResult();
+    await reachResultThenSignOut();
     fireEvent.click(sendButton());
     const login = await screen.findByText("scannerHandoff.goToLogin");
     clickWithoutNavigation(login);
@@ -845,8 +842,8 @@ describe("ログイン後の復元と「送信を続ける」 (SW2 / §4 33・55
     expect(sessionStorage.getItem(STORAGE_KEY)).toBeNull();
   });
 
-  it("ゲストでもログイン済みでもない (user が null) 状態で復元して「送信を続ける」を押すと、insert せずログインを促し、ログインへ行く前に退避し直す (Phase B 指摘 #1)", async () => {
-    // 再現: ゲストで退避 → ログイン画面からログインせずに /ja を読み直す (isGuest は false に戻る)
+  it("ログインしていない (user が null) 状態で復元して「送信を続ける」を押すと、insert せずログインを促し、ログインへ行く前に退避し直す (Phase B 指摘 #1)", async () => {
+    // 再現: ログインが切れて退避 → ログイン画面からログインせずに /ja を読み直す
     mockAuth = signedOut();
     const result = sampleResult();
     saveForLater(result, SAVED_ID);
@@ -882,5 +879,23 @@ describe("ログイン後の復元と「送信を続ける」 (SW2 / §4 33・55
     render(<ScannerFlow />);
     expect(await screen.findByText("scanner.step1Title")).toBeInTheDocument();
     expect(screen.queryByText("scannerHandoff.continueSend")).toBeNull();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// Web はゲスト利用なし
+// ---------------------------------------------------------------------------
+
+describe("未ログイン (Web はゲスト利用なし)", () => {
+  it("アップロード欄と読み取りボタンを出さず、ログインへ案内する。読み取りの API は呼ばない", async () => {
+    mockAuth = signedOut();
+    render(<ScannerFlow />);
+    const login = await screen.findByText("common.login");
+    expect(screen.getByText("scanner.loginToScan")).toBeInTheDocument();
+    expect(login.closest("a")?.getAttribute("href")).toBe("/ja/login");
+    expect(screen.queryByTestId("stub-pick-image")).toBeNull();
+    expect(screen.queryByRole("button", { name: "scanner.scan" })).toBeNull();
+    const calls = (fetch as unknown as ReturnType<typeof vi.fn>).mock.calls.map((c) => String(c[0]));
+    expect(calls.some((u) => u.includes("/api/scan-timesheet"))).toBe(false);
   });
 });

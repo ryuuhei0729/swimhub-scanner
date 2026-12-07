@@ -8,15 +8,13 @@ import Link from "next/link";
 import { useTranslation } from "react-i18next";
 import type { TFunction } from "i18next";
 import { useAuth } from "@/hooks/useAuth";
-import { PLAN_LIMITS } from "@swimhub-scanner/shared";
 import { validatePassword, type PasswordChecks } from "@/lib/passwordValidator";
 import { getSafeRedirectPath, REDIRECT_TO_QUERY_PARAM } from "@/lib/redirectTo";
 import { getLastLoginMethod, type LoginMethod } from "@/lib/lastLoginMethod";
 import { LastUsedBadge } from "./LastUsedBadge";
 
 export function LoginForm() {
-  const { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail, enterGuestMode } =
-    useAuth();
+  const { signInWithGoogle, signInWithApple, signInWithEmail, signUpWithEmail } = useAuth();
   const { t } = useTranslation();
   const router = useRouter();
   const searchParams = useSearchParams();
@@ -392,28 +390,6 @@ export function LoginForm() {
               )}
             </div>
           </div>
-
-          {/* 区切り線 */}
-          <div className="relative">
-            <div className="absolute inset-0 flex items-center">
-              <div className="w-full border-t border-gray-300" />
-            </div>
-            <div className="relative flex justify-center text-sm">
-              <span className="px-2 bg-white text-gray-500">{t("common.or")}</span>
-            </div>
-          </div>
-
-          {/* ゲストとして利用 */}
-          <button
-            type="button"
-            onClick={() => {
-              enterGuestMode();
-              router.replace(`/${locale}`);
-            }}
-            className="w-full py-3 px-4 rounded-lg text-sm font-medium text-gray-500 border border-gray-300 hover:bg-gray-50 focus:outline-none focus:ring-2 focus:ring-offset-2 focus:ring-blue-500 transition duration-150 ease-in-out"
-          >
-            {t("auth.guestModeWithLimit", { limit: PLAN_LIMITS.guest.dailyScanLimit })}
-          </button>
 
           <div className="text-center">
             <button

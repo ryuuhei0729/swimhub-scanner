@@ -262,6 +262,7 @@ const en: TranslationShape = {
     remainingCountShort: "{{count}} remaining",
     perDay: "/ 1 scan",
     registerForDaily: "Create an account to use daily for free",
+    loginToScan: "Log in to start scanning. A free account lets you scan every day",
     unlimited: "Unlimited scans",
     dailyReset: "Resets daily at midnight",
     discardTitle: "Discard Results",

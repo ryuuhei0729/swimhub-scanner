@@ -9,7 +9,6 @@ vi.mock("@/hooks/useAuth", () => ({
     signInWithApple: vi.fn(),
     signInWithEmail: vi.fn(),
     signUpWithEmail: vi.fn(),
-    enterGuestMode: vi.fn(),
   }),
 }));
 vi.mock("next/navigation", () => ({

@@ -43,20 +43,17 @@ export interface SubscriptionInfo {
 // 3. scanner 固有の認証コンテキスト型
 // =============================================================================
 
-/** scanner web 用の認証コンテキスト (session を省略、ゲストモード対応) */
+/** scanner web 用の認証コンテキスト (session を省略。Web はゲスト利用なし) */
 export interface ScannerWebAuthContextValue {
   user: User | null;
   loading: boolean;
   isAuthenticated: boolean;
-  isGuest: boolean;
   subscription: SubscriptionInfo | null;
   signInWithGoogle: () => Promise<void>;
   signInWithApple: () => Promise<void>;
   signInWithEmail: (email: string, password: string) => Promise<void>;
   signUpWithEmail: (email: string, password: string, name?: string) => Promise<void>;
   signOut: () => Promise<void>;
-  enterGuestMode: () => void;
-  exitGuestMode: () => void;
   refreshSubscription: () => Promise<void>;
 }
 

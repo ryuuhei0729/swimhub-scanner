@@ -257,6 +257,7 @@ const zh: TranslationShape = {
     remainingCountShort: "剩余 {{count}} 次",
     perDay: "/ 1 次扫描",
     registerForDaily: "创建账户即可每天免费使用",
+    loginToScan: "请登录后开始扫描。免费账户即可每天使用",
     unlimited: "无限扫描",
     dailyReset: "每天午夜重置",
     discardTitle: "放弃结果",
