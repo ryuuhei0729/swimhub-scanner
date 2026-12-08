@@ -1,4 +1,4 @@
-import React, { useState, useRef } from "react";
+import React, { useState, useRef, type ComponentRef } from "react";
 import {
   View,
   Text,
@@ -54,7 +54,7 @@ export const ResultTable: React.FC = () => {
   const [editingCell, setEditingCell] = useState<EditingCell | null>(null);
   const [editValue, setEditValue] = useState("");
   const [stylePickerSwimmerNo, setStylePickerSwimmerNo] = useState<number | null>(null);
-  const scrollRef = useRef<ScrollView>(null);
+  const scrollRef = useRef<ComponentRef<typeof ScrollView>>(null);
 
   if (swimmers.length === 0) return null;
 
