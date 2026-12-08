@@ -16,7 +16,7 @@
   },
   "dependencies": {
     "@google/genai": "^1.52.0",
-    "@ryuuhei0729/swimhub-oauth": "~0.1.2",
+    "@ryuuhei0729/swimhub-oauth": "~0.1.4",
     "@supabase/ssr": "^0.8.0",
     "@supabase/supabase-js": "^2.97.0",
     "@swimhub-scanner/i18n": "workspace:*",

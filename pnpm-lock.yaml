@@ -75,8 +75,8 @@ importers:
         specifier: ^2.1.0
         version: 2.2.0(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))
       '@ryuuhei0729/swimhub-oauth':
-        specifier: ~0.1.2
-        version: 0.1.2(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))
+        specifier: ~0.1.4
+        version: 0.1.4(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))
       '@supabase/supabase-js':
         specifier: ^2.80.0
         version: 2.97.0
@@ -269,8 +269,8 @@ importers:
         specifier: ^1.52.0
         version: 1.52.0
       '@ryuuhei0729/swimhub-oauth':
-        specifier: ~0.1.2
-        version: 0.1.2(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))
+        specifier: ~0.1.4
+        version: 0.1.4(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))
       '@supabase/ssr':
         specifier: ^0.8.0
         version: 0.8.0(@supabase/supabase-js@2.97.0)
@@ -2652,13 +2652,13 @@ packages:
   '@rtsao/scc@1.1.0':
     resolution: {integrity: sha512-zt6OdqaDoOnJ1ZYsCYGt9YmWzDXl4vQdKTyJev62gFhRGKdx7mcT54V9KIjg+d2wi9EXsPvAPKe7i7WjfVWB8g==}
 
-  '@ryuuhei0729/swimhub-oauth@0.1.2':
-    resolution: {integrity: sha512-ygphtMNPK6z+6XchbnD680rk1msioeve929RmCZe7/FIej3BY2rsxYkqjxx/pQ1DzzD/w9nEXNMcTGLDeWoDpg==, tarball: https://npm.pkg.github.com/download/@ryuuhei0729/swimhub-oauth/0.1.2/ab0acd0a2d7bc85695778e05fb47c13c0c7299eb}
+  '@ryuuhei0729/swimhub-oauth@0.1.4':
+    resolution: {integrity: sha512-DWV/8ugqdZsSLEAhs5ZqevQqY+r3FjYizmdxGQggnOz4FafaCK7eATFl5FIz8SGhkNWhNaNSHpSYLSl766/DTA==, tarball: https://npm.pkg.github.com/download/@ryuuhei0729/swimhub-oauth/0.1.4/e3b03ae9a868aa5dd4b5970573f7fdbfa3f2cce3}
     peerDependencies:
       '@supabase/ssr': ^0.8.0
       '@supabase/supabase-js': ^2.80.0
-      expo-auth-session: ~55.0.16
-      expo-web-browser: ~55.0.16
+      expo-auth-session: ~55.0.16 || ^58.0.0
+      expo-web-browser: ~55.0.16 || ^58.0.0
       next: ^16.0.0
 
   '@sinclair/typebox@0.27.10':
@@ -10757,7 +10757,7 @@ snapshots:
 
   '@rtsao/scc@1.1.0': {}
 
-  '@ryuuhei0729/swimhub-oauth@0.1.2(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))':
+  '@ryuuhei0729/swimhub-oauth@0.1.4(@supabase/ssr@0.8.0(@supabase/supabase-js@2.97.0))(@supabase/supabase-js@2.97.0)(expo-auth-session@58.0.20(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0))(react@19.3.0)(typescript@5.9.3))(expo-web-browser@58.1.0(expo@58.1.1)(react-native@0.88.1(@babel/core@7.29.0)(@react-native/metro-config@0.84.1(@babel/core@7.29.0))(@types/react@19.3.3)(react@19.3.0)))(next@16.4.6(@babel/core@7.29.0)(@opentelemetry/api@1.9.0)(@types/node@20.19.33)(babel-plugin-react-compiler@1.0.0)(react-dom@19.3.0(react@19.3.0))(react@19.3.0))':
     dependencies:
       '@supabase/ssr': 0.8.0(@supabase/supabase-js@2.97.0)
       '@supabase/supabase-js': 2.97.0
