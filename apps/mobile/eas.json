@@ -77,7 +77,11 @@
     "production": {
       "ios": {
         "appleId": "ryuuhei.hosoi@gmail.com",
-        "appleTeamId": "TVJ2JG75MZ"
+        "appleTeamId": "TVJ2JG75MZ",
+        "ascAppId": "6759852215",
+        "ascApiKeyPath": "${ASC_KEY_PATH}",
+        "ascApiKeyId": "Y9S6G7KW9V",
+        "ascApiKeyIssuerId": "6a00eab9-1ee2-474d-82a1-6ec27420ef53"
       }
     }
   }
