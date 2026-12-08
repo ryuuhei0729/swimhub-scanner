@@ -10,7 +10,7 @@
       "ios": {
         "simulator": false,
         "buildConfiguration": "Release",
-        "image": "sdk-55"
+        "image": "sdk-58"
       },
       "android": {
         "buildType": "app-bundle"
@@ -31,7 +31,7 @@
       "ios": {
         "simulator": true,
         "buildConfiguration": "Release",
-        "image": "sdk-55"
+        "image": "sdk-58"
       },
       "env": {
         "EXPO_PUBLIC_ENVIRONMENT": "production",
