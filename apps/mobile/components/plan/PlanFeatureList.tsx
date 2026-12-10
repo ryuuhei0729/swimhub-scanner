@@ -5,12 +5,12 @@ import { useTranslation } from "react-i18next";
 import { colors, spacing, radius, fontSize } from "@/theme";
 
 export type PlanFeatureListProps = {
-  currentPlan: "guest" | "free" | "premium";
+  currentPlan: "free" | "premium";
 };
 
 interface FeatureItem {
   labelKey: string;
-  availableFor: ("guest" | "free" | "premium")[];
+  availableFor: ("free" | "premium")[];
   unlockConditionKey?: string;
 }
 
@@ -23,7 +23,6 @@ const FEATURES: FeatureItem[] = [
   {
     labelKey: "planFeature.unlimitedSwimmers",
     availableFor: ["free", "premium"],
-    unlockConditionKey: "planFeature.unlockWithAccount",
   },
   {
     labelKey: "planFeature.noAds",

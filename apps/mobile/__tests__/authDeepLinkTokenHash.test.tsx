@@ -19,17 +19,19 @@
  * Sprint Contract: V-04/V-07 相当 (token_hash 優先, code フロー非破壊)。
  */
 import React from "react";
-import { render, waitFor } from "@testing-library/react-native";
+import { act, render, waitFor } from "@testing-library/react-native";
 import RootLayout from "../app/_layout";
 import * as Linking from "expo-linking";
 import { supabase } from "../lib/supabase";
 import { useRouter } from "expo-router";
 import { useAuth } from "../contexts/AuthProvider";
 
+// AuthGate のリダイレクトを確かめる describe が、今いるルートグループを差し替える
+let mockSegments: string[] = [];
 jest.mock("expo-router", () => ({
   Slot: () => null,
   useRouter: jest.fn(),
-  useSegments: () => [],
+  useSegments: () => mockSegments,
 }));
 
 jest.mock("expo-font", () => ({
@@ -115,6 +117,7 @@ const mockSetPendingRecoveryCheck = jest.fn();
 
 beforeEach(() => {
   jest.clearAllMocks();
+  mockSegments = [];
   setInitialUrl(null);
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
   mockExchangeCodeForSession.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
@@ -123,7 +126,6 @@ beforeEach(() => {
   mockUseAuth.mockReturnValue({
     user: null,
     isAuthenticated: false,
-    isGuest: true,
     loading: false,
     transitioning: false,
     pendingRecoveryCheck: false,
@@ -276,5 +278,94 @@ describe("RootLayout(AuthGate) — handleAuthDeepLink token_hash 分岐", () => 
     await new Promise((resolve) => setTimeout(resolve, 20));
 
     expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ゲスト廃止 (トラック1 成功条件 1・3): ログインしていなければ (app) に入れない
+// ---------------------------------------------------------------------------
+
+describe("RootLayout(AuthGate) — 未ログインは get-started へ (ゲスト廃止)", () => {
+  const LOGGED_OUT = {
+    user: null,
+    session: null,
+    isAuthenticated: false,
+    loading: false,
+    transitioning: false,
+    pendingRecoveryCheck: false,
+    setPendingRecoveryCheck: mockSetPendingRecoveryCheck,
+  };
+  const LOGGED_IN = {
+    ...LOGGED_OUT,
+    user: { id: "user-1", email: "taro@example.com" },
+    session: { access_token: "t" },
+    isAuthenticated: true,
+  };
+
+  it.each([
+    ["起動直後 (ルート未確定)", [] as string[]],
+    ["(app) の画面 (deep link・セッション切れ)", ["(app)"]],
+    ["(app) の結果画面の下", ["(app)", "paywall"]],
+  ])("未ログインで %s にいると /(auth)/get-started へ replace する", async (_label, segments) => {
+    mockSegments = segments;
+    mockUseAuth.mockReturnValue(LOGGED_OUT);
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/get-started"));
+    expect(mockRouterReplace).not.toHaveBeenCalledWith("/(app)");
+  });
+
+  it("AuthProvider の値に旧版の isGuest: true が残っていても、未ログインなら (app) に留まらせない", async () => {
+    // ゲストは廃止されたので、どんな値が来ても isGuest でガードを素通りさせない
+    mockSegments = ["(app)"];
+    mockUseAuth.mockReturnValue({ ...LOGGED_OUT, isGuest: true });
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/get-started"));
+  });
+
+  it("未ログインで (auth) の画面にいる間はリダイレクトしない (get-started・login-method を行き来できる)", async () => {
+    mockSegments = ["(auth)", "login-method"];
+    mockUseAuth.mockReturnValue(LOGGED_OUT);
+    await render(<RootLayout />);
+    await act(async () => {});
+
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+  });
+
+  it("ログイン済みで (auth) にいると /(app) へ replace する (ログイン後にホームへ)", async () => {
+    mockSegments = ["(auth)", "email-login"];
+    mockUseAuth.mockReturnValue(LOGGED_IN);
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/(app)"));
+    expect(mockRouterReplace).not.toHaveBeenCalledWith("/(auth)/get-started");
+  });
+
+  it("ログイン済みで (app) にいる間はリダイレクトしない", async () => {
+    mockSegments = ["(app)"];
+    mockUseAuth.mockReturnValue(LOGGED_IN);
+    await render(<RootLayout />);
+    await act(async () => {});
+
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+  });
+
+  it("パスワード再設定の確認中 (pendingRecoveryCheck) はログイン済みでも (app) へ移らない (リカバリーガード)", async () => {
+    mockSegments = ["(auth)", "reset-password"];
+    mockUseAuth.mockReturnValue({ ...LOGGED_IN, pendingRecoveryCheck: true });
+    await render(<RootLayout />);
+    await act(async () => {});
+
+    expect(mockRouterReplace).not.toHaveBeenCalledWith("/(app)");
+  });
+
+  it("読み込み中 (loading) はまだリダイレクトしない", async () => {
+    mockSegments = ["(app)"];
+    mockUseAuth.mockReturnValue({ ...LOGGED_OUT, loading: true });
+    await render(<RootLayout />);
+    await act(async () => {});
+
+    expect(mockRouterReplace).not.toHaveBeenCalled();
   });
 });

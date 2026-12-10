@@ -60,10 +60,7 @@ export interface ScannerWebAuthContextValue {
 /** scanner mobile 用の認証コンテキスト (BaseAuthState を拡張) */
 export interface ScannerMobileAuthContextType extends BaseAuthState {
   isAuthenticated: boolean;
-  isGuest: boolean;
   signIn: (email: string, password: string) => Promise<{ error: Error | null }>;
   signUp: (email: string, password: string, name: string) => Promise<{ error: Error | null }>;
   signOut: () => Promise<{ error: Error | null }>;
-  enterGuestMode: () => void;
-  exitGuestMode: () => void;
 }

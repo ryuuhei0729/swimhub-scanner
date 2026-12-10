@@ -1,7 +1,6 @@
 import React, { useRef, useState } from "react";
-import { Alert, Linking, Modal, Platform, Pressable, StyleSheet, Text, View } from "react-native";
+import { Alert, Linking, Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { Feather } from "@expo/vector-icons";
-import { useRouter } from "expo-router";
 import { useTranslation } from "react-i18next";
 import {
   buildScannerHandoffPayload,
@@ -30,11 +29,9 @@ type HandoffsTable = {
  */
 export const SendToSwimHub: React.FC = () => {
   const { t } = useTranslation();
-  const router = useRouter();
-  const { user, isGuest, subscription } = useAuth();
+  const { user, subscription } = useAuth();
   const { menu, swimmers, handoffId } = useScanResultStore();
   const [sending, setSending] = useState(false);
-  const [loginSheetVisible, setLoginSheetVisible] = useState(false);
   // state は再描画まで古いので、同じフレームの二重タップは ref で止める
   const sendingRef = useRef(false);
 
@@ -110,10 +107,6 @@ export const SendToSwimHub: React.FC = () => {
   };
 
   const handlePress = async () => {
-    if (isGuest) {
-      setLoginSheetVisible(true);
-      return;
-    }
     if (sendingRef.current) return;
     sendingRef.current = true;
     setSending(true);
@@ -123,11 +116,6 @@ export const SendToSwimHub: React.FC = () => {
       sendingRef.current = false;
       setSending(false);
     }
-  };
-
-  const goTo = (path: "/(app)/login-method" | "/(app)/email-signup") => {
-    setLoginSheetVisible(false);
-    router.push(path);
   };
 
   return (
@@ -146,7 +134,7 @@ export const SendToSwimHub: React.FC = () => {
         <Text style={styles.buttonText}>{t("scannerHandoff.send")}</Text>
       </Pressable>
       <Text style={styles.hint}>{t("scannerHandoff.sendHint")}</Text>
-      {!isGuest && user?.email ? (
+      {user?.email ? (
         <Text style={styles.account}>{t("scannerHandoff.sendingAccount", { email: user.email })}</Text>
       ) : null}
       {showFreePlanNote && (
@@ -156,27 +144,6 @@ export const SendToSwimHub: React.FC = () => {
         </View>
       )}
 
-      <Modal
-        visible={loginSheetVisible}
-        transparent
-        animationType="slide"
-        onRequestClose={() => setLoginSheetVisible(false)}
-      >
-        <View style={styles.sheetBackdrop}>
-          <View style={styles.sheet}>
-            <Text style={styles.sheetTitle}>{t("scannerHandoff.loginRequired")}</Text>
-            <Pressable style={styles.button} onPress={() => goTo("/(app)/login-method")}>
-              <Text style={styles.buttonText}>{t("scannerHandoff.goToLogin")}</Text>
-            </Pressable>
-            <Pressable style={styles.secondaryButton} onPress={() => goTo("/(app)/email-signup")}>
-              <Text style={styles.secondaryButtonText}>{t("scannerHandoff.goToSignUp")}</Text>
-            </Pressable>
-            <Pressable style={styles.closeButton} onPress={() => setLoginSheetVisible(false)}>
-              <Text style={styles.closeButtonText}>{t("common.close")}</Text>
-            </Pressable>
-          </View>
-        </View>
-      </Modal>
     </View>
   );
 };
@@ -227,46 +194,5 @@ const styles = StyleSheet.create({
     flex: 1,
     fontSize: fontSize.sm,
     color: colors.amber,
-  },
-  sheetBackdrop: {
-    flex: 1,
-    justifyContent: "flex-end",
-    backgroundColor: "rgba(0,0,0,0.4)",
-  },
-  sheet: {
-    backgroundColor: colors.surface,
-    borderTopLeftRadius: radius.xxl,
-    borderTopRightRadius: radius.xxl,
-    padding: spacing.xl,
-    gap: spacing.md,
-  },
-  sheetTitle: {
-    fontSize: fontSize.xl,
-    fontWeight: "700",
-    color: colors.text,
-    textAlign: "center",
-    marginBottom: spacing.sm,
-  },
-  secondaryButton: {
-    alignItems: "center",
-    justifyContent: "center",
-    height: 48,
-    borderRadius: radius.lg,
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
-    backgroundColor: colors.background,
-  },
-  secondaryButtonText: {
-    color: colors.primary,
-    fontSize: fontSize.base,
-    fontWeight: "600",
-  },
-  closeButton: {
-    alignItems: "center",
-    paddingVertical: spacing.sm,
-  },
-  closeButtonText: {
-    color: colors.muted,
-    fontSize: fontSize.md,
   },
 });

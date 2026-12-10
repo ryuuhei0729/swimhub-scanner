@@ -5,15 +5,14 @@ import { useTranslation } from "react-i18next";
 import { colors, spacing, radius, fontSize } from "@/theme";
 
 export type PlanComparisonTableProps = {
-  currentPlan: "guest" | "free" | "premium";
+  currentPlan: "free" | "premium";
 };
 
-type ColumnKey = "guest" | "free" | "premium";
+type ColumnKey = "free" | "premium";
 type CellValue = string | boolean;
 
 interface FeatureRow {
   labelKey: string;
-  guest: CellValue;
   free: CellValue;
   premium: CellValue;
 }
@@ -21,25 +20,22 @@ interface FeatureRow {
 const FEATURE_ROWS: FeatureRow[] = [
   {
     labelKey: "planComparison.featureScanCount",
-    guest: "planComparison.scanCountGuest",
     free: "planComparison.scanCountFree",
     premium: "planComparison.scanCountPremium",
   },
   {
     labelKey: "planComparison.featureSwimmerCount",
-    guest: "planComparison.swimmerCountGuest",
     free: "planComparison.swimmerCountFree",
     premium: "planComparison.swimmerCountPremium",
   },
   {
     labelKey: "planComparison.featureAds",
-    guest: true,
     free: true,
     premium: false,
   },
 ];
 
-const COLUMNS: ColumnKey[] = ["guest", "free", "premium"];
+const COLUMNS: ColumnKey[] = ["free", "premium"];
 
 function CellContent({ value }: { value: CellValue }) {
   const { t } = useTranslation();
@@ -51,18 +47,13 @@ function CellContent({ value }: { value: CellValue }) {
     return <Feather name="x" size={16} color={colors.mutedLight} />;
   }
 
-  return (
-    <Text style={styles.cellText}>
-      {t(value, { defaultValue: value })}
-    </Text>
-  );
+  return <Text style={styles.cellText}>{t(value, { defaultValue: value })}</Text>;
 }
 
 export function PlanComparisonTable({ currentPlan }: PlanComparisonTableProps) {
   const { t } = useTranslation();
 
   const columnLabels: Record<ColumnKey, string> = {
-    guest: t("planComparison.columnGuest"),
     free: t("planComparison.columnFree"),
     premium: t("planComparison.columnPremium"),
   };
@@ -75,24 +66,14 @@ export function PlanComparisonTable({ currentPlan }: PlanComparisonTableProps) {
         {COLUMNS.map((col) => (
           <View
             key={col}
-            style={[
-              styles.headerCell,
-              currentPlan === col && styles.headerCellHighlighted,
-            ]}
+            style={[styles.headerCell, currentPlan === col && styles.headerCellHighlighted]}
           >
-            <Text
-              style={[
-                styles.headerText,
-                currentPlan === col && styles.headerTextHighlighted,
-              ]}
-            >
+            <Text style={[styles.headerText, currentPlan === col && styles.headerTextHighlighted]}>
               {columnLabels[col]}
             </Text>
             {currentPlan === col && (
               <View style={styles.currentBadge}>
-                <Text style={styles.currentBadgeText}>
-                  {t("planComparison.current")}
-                </Text>
+                <Text style={styles.currentBadgeText}>{t("planComparison.current")}</Text>
               </View>
             )}
           </View>
@@ -101,10 +82,7 @@ export function PlanComparisonTable({ currentPlan }: PlanComparisonTableProps) {
 
       {/* Feature rows */}
       {FEATURE_ROWS.map((row, index) => (
-        <View
-          key={row.labelKey}
-          style={[styles.row, index % 2 === 1 && styles.rowAlternate]}
-        >
+        <View key={row.labelKey} style={[styles.row, index % 2 === 1 && styles.rowAlternate]}>
           <View style={styles.featureCell}>
             <Text style={styles.featureLabel}>
               {t(row.labelKey, { defaultValue: row.labelKey })}
@@ -113,10 +91,7 @@ export function PlanComparisonTable({ currentPlan }: PlanComparisonTableProps) {
           {COLUMNS.map((col) => (
             <View
               key={col}
-              style={[
-                styles.dataCell,
-                currentPlan === col && styles.dataCellHighlighted,
-              ]}
+              style={[styles.dataCell, currentPlan === col && styles.dataCellHighlighted]}
             >
               <CellContent value={row[col]} />
             </View>

@@ -1,7 +1,6 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from "react";
 import type { CustomerInfo } from "react-native-purchases";
 import { supabase, clearMmkvCaches } from "@/lib/supabase";
-import { getGuestTodayCount, clearGuestUsage } from "@/lib/guest-daily-limit";
 import {
   initRevenueCat,
   loginRevenueCat,
@@ -11,10 +10,7 @@ import {
 } from "@/lib/revenucat";
 import type { ScannerMobileAuthContextType, SubscriptionInfo } from "@swimhub-scanner/shared/types/auth";
 import { useAuthState } from "@swimhub-scanner/shared/hooks";
-import { env } from "@/lib/env";
 import { saveLastLoginMethod } from "@/lib/lastLoginMethod";
-
-const API_BASE_URL = env.webApiUrl;
 
 /** サブスクリプション情報付きの認証コンテキスト型 */
 export type AuthContextType = ScannerMobileAuthContextType & {
@@ -40,33 +36,9 @@ export type AuthContextType = ScannerMobileAuthContextType & {
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
-/**
- * ゲストのローカル利用データをサーバーに引き継ぎ、ローカルをクリアする
- */
-async function migrateGuestTokens(accessToken: string): Promise<void> {
-  try {
-    const todayCount = await getGuestTodayCount();
-    const res = await fetch(`${API_BASE_URL}/api/user/migrate-tokens`, {
-      method: "POST",
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${accessToken}`,
-      },
-      body: JSON.stringify({ guestTodayCount: todayCount }),
-    });
-    // サーバー側の引き継ぎが失敗した場合はローカルを消さない（利用データ消失防止）
-    if (!res.ok) return;
-    await clearGuestUsage();
-  } catch (err) {
-    console.error("ゲスト利用データの引き継ぎに失敗:", err);
-  }
-}
-
 export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children }) => {
   const { user, session, loading } = useAuthState(supabase);
-  const [isGuest, setIsGuest] = useState(false);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
-  const wasGuestRef = useRef(false);
   const [transitioning, setTransitioning] = useState(false);
   const [pendingRecoveryCheck, setPendingRecoveryCheck] = useState(false);
   const prevUserRef = useRef<typeof user>(undefined);
@@ -226,18 +198,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return removeListener;
   }, [user, applyCustomerInfo]);
 
-  // ゲストからログインした場合、トークンを引き継ぎ＆ゲストモード解除
-  useEffect(() => {
-    if (user && wasGuestRef.current) {
-      wasGuestRef.current = false;
-      setIsGuest(false);
-      // セッションの access_token でゲスト利用データを引き継ぐ
-      if (session?.access_token) {
-        migrateGuestTokens(session.access_token);
-      }
-    }
-  }, [user, session]);
-
   const signIn = useCallback(async (email: string, password: string) => {
     if (!supabase) {
       return { error: new Error("Supabaseクライアントが初期化されていません") };
@@ -248,7 +208,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
         return { error };
       }
       await saveLastLoginMethod("email");
-      setIsGuest(false);
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -281,7 +240,6 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
       if (data?.user && (data.user.identities?.length ?? 0) === 0) {
         return { error: new Error("User already registered") };
       }
-      setIsGuest(false);
       return { error: null };
     } catch (error) {
       return { error: error as Error };
@@ -297,7 +255,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       await logoutRevenueCat();
 
-      const { error } = await supabase.auth.signOut();
+      const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) {
         await supabase.auth.signOut({ scope: "local" });
       }
@@ -322,21 +280,11 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   }, []);
 
-  const enterGuestMode = useCallback(() => {
-    wasGuestRef.current = true;
-    setIsGuest(true);
-  }, []);
-
-  const exitGuestMode = useCallback(() => {
-    setIsGuest(false);
-  }, []);
-
   const value: AuthContextType = useMemo(() => ({
     user,
     session,
     loading,
     isAuthenticated: !!user,
-    isGuest,
     subscription,
     transitioning,
     pendingRecoveryCheck,
@@ -344,11 +292,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signIn,
     signUp,
     signOut,
-    enterGuestMode,
-    exitGuestMode,
     refreshSubscription,
     applyCustomerInfo,
-  }), [user, session, loading, isGuest, subscription, transitioning, pendingRecoveryCheck, signIn, signUp, signOut, enterGuestMode, exitGuestMode, refreshSubscription, applyCustomerInfo]);
+  }), [user, session, loading, subscription, transitioning, pendingRecoveryCheck, signIn, signUp, signOut, refreshSubscription, applyCustomerInfo]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

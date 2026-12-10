@@ -8,14 +8,11 @@ import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { useAppleAuth } from "@/hooks/useAppleAuth";
 import { AppleLoginButton } from "@/components/auth/AppleLoginButton";
 import { GoogleLoginButton } from "@/components/auth/GoogleLoginButton";
-import { useAuth } from "@/contexts/AuthProvider";
 import { colors, spacing, radius, fontSize } from "@/theme";
-import { PLAN_LIMITS } from "@swimhub-scanner/shared";
 
 export default function GetStartedScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const { enterGuestMode } = useAuth();
   const {
     signInWithGoogle,
     loading: googleLoading,
@@ -45,11 +42,6 @@ export default function GetStartedScreen() {
     setError(null);
     clearGoogleError();
     await signInWithGoogle();
-  };
-
-  const handleContinueAsGuest = () => {
-    enterGuestMode();
-    router.replace("/(app)");
   };
 
   const displayError = error || googleError || appleError;
@@ -134,22 +126,18 @@ export default function GetStartedScreen() {
               </View>
             )}
           </Pressable>
+        </View>
 
+        <View style={styles.loginRow}>
+          <Text style={styles.loginRowText}>{t("auth.getStarted.haveAccount")}</Text>
           <Pressable
-            testID="get-started-guest-button"
-            style={({ pressed }) => [
-              styles.guestButton,
-              isLoading && styles.buttonDisabled,
-              pressed && !isLoading && styles.guestButtonPressed,
-            ]}
-            onPress={handleContinueAsGuest}
+            testID="get-started-login-link"
+            onPress={() => router.push("/(auth)/login-method")}
             disabled={isLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t("auth.guestModeWithLimit", { limit: PLAN_LIMITS.guest.dailyScanLimit })}
+            accessibilityRole="link"
+            accessibilityLabel={t("auth.getStarted.loginLink")}
           >
-            <Text style={styles.guestButtonText}>
-              {t("auth.guestModeWithLimit", { limit: PLAN_LIMITS.guest.dailyScanLimit })}
-            </Text>
+            <Text style={styles.loginLink}>{t("auth.getStarted.loginLink")}</Text>
           </Pressable>
         </View>
       </ScrollView>
@@ -281,18 +269,22 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.textSecondary,
   },
-  guestButton: {
-    paddingVertical: spacing.md,
+  loginRow: {
+    flexDirection: "row",
     alignItems: "center",
     justifyContent: "center",
+    flexWrap: "wrap",
+    gap: spacing.xs,
+    marginTop: spacing.lg,
   },
-  guestButtonPressed: {
-    opacity: 0.6,
-  },
-  guestButtonText: {
+  loginRowText: {
     color: colors.muted,
     fontSize: fontSize.sm,
-    fontWeight: "500",
+  },
+  loginLink: {
+    color: colors.primary,
+    fontSize: fontSize.sm,
+    fontWeight: "600",
   },
   legalContainer: {
     paddingHorizontal: spacing.xxl,

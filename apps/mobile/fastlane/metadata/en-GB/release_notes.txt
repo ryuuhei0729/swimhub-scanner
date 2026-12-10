@@ -1,4 +1,4 @@
-- Guest mode: start scanning time sheets right away, no account needed
+- Login is now required to use the app
 - Smoother, more reliable sign-up and sign-in
 - More display languages to choose from
 - Redesigned home screen and improved accessibility
