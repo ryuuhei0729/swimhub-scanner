@@ -48,7 +48,7 @@ export default function GetStartedScreen() {
 
   // 起動直後は AuthGate が router.replace でこの画面を表示するため戻り先が無い。
   // その場合に戻るボタンを出すと押しても何も起きないので、戻り先がある時
-  // （スキャナー画面やログイン方法画面から push で来た時）だけ表示する。
+  // （ログイン方法画面から push で来た時）だけ表示する。
   const canGoBack = router.canGoBack();
 
   return (

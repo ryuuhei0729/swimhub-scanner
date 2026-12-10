@@ -160,16 +160,18 @@ describe("signOut はこの端末のこのアプリだけをログアウトす�
     expect(mockClearMmkvCaches).toHaveBeenCalledTimes(1);
   });
 
-  it("signOut がエラーを返しても、呼ぶのは local だけで、MMKV は消える (フォールバック)", async () => {
+  it("signOut が再試行でもエラーを返したら、そのエラーを返す。呼ぶのは local だけで、MMKV は消える", async () => {
     mockSignOut.mockResolvedValue({ error: { message: "network" } });
     const auth = await renderAuth();
     await waitForLoaded();
 
+    let result: { error: unknown } | undefined;
     await act(async () => {
-      await auth.current!.signOut();
+      result = await auth.current!.signOut();
     });
 
-    expect(mockSignOut).toHaveBeenCalled();
+    expect(result?.error).toEqual({ message: "network" });
+    expect(mockSignOut).toHaveBeenCalledTimes(2);
     expect(signOutArgs().every((arg) => JSON.stringify(arg) === JSON.stringify({ scope: "local" }))).toBe(true);
     expect(mockClearMmkvCaches).toHaveBeenCalledTimes(1);
   });
@@ -220,6 +222,17 @@ describe("パスワード再設定画面のキャンセル (D2)", () => {
     await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/(auth)/login-method"));
     expect(signOutArgs()).toEqual([{ scope: "local" }]);
     expect(mockSignOut).not.toHaveBeenCalledWith(undefined);
+  });
+
+  it("サインアウトがエラーを返したら画面に留まる (通信できないとき supabase-js は例外でなく error を返す)", async () => {
+    mockSignOut.mockResolvedValue({ error: { message: "network" } });
+    await renderAuth(<ResetPasswordScreen />);
+    await waitForLoaded();
+
+    await fireEvent.press(screen.getByLabelText("auth.backToLogin"));
+
+    await waitFor(() => expect(screen.getByText("auth.resetPasswordScreen.unexpectedError")).toBeTruthy());
+    expect(mockReplace).not.toHaveBeenCalled();
   });
 
   it("サインアウトに失敗したら画面に留まる (recovery セッションのままアプリ内へ移らない)", async () => {

@@ -257,7 +257,9 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
 
       const { error } = await supabase.auth.signOut({ scope: "local" });
       if (error) {
-        await supabase.auth.signOut({ scope: "local" });
+        // 通信できないと local でもセッションは消えない。再試行も失敗したら、成功として返さない
+        const { error: retryError } = await supabase.auth.signOut({ scope: "local" });
+        if (retryError) return { error: retryError };
       }
     } catch {
       try {

@@ -202,9 +202,7 @@ export default function PaywallScreen() {
 
         {/* プラン比較表 */}
         <View style={styles.comparisonSection}>
-          <PlanComparisonTable
-            currentPlan={subscription?.plan === "premium" ? "premium" : "free"}
-          />
+          <PlanComparisonTable currentPlan="free" />
         </View>
 
         {/* プラン選択 */}

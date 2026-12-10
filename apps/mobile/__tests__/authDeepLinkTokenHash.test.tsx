@@ -360,6 +360,45 @@ describe("RootLayout(AuthGate) — 未ログインは get-started へ (ゲスト
     expect(mockRouterReplace).not.toHaveBeenCalledWith("/(app)");
   });
 
+  it("get-started へ送った後に deep link で (app) に入っても、もう一度 get-started へ送る", async () => {
+    mockUseAuth.mockReturnValue(LOGGED_OUT);
+    mockSegments = ["(app)"];
+    const view = await render(<RootLayout />);
+    await act(async () => {});
+    expect(mockRouterReplace).toHaveBeenLastCalledWith("/(auth)/get-started");
+
+    mockSegments = ["(auth)", "get-started"];
+    await view.rerender(<RootLayout />);
+    await act(async () => {});
+    mockRouterReplace.mockClear();
+
+    mockSegments = ["(app)", "paywall"];
+    await view.rerender(<RootLayout />);
+    await act(async () => {});
+    expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/get-started");
+  });
+
+  it("(app) で一瞬未ログインになり、get-started に着く前にログインが戻ったら、着いたところで /(app) へ戻す", async () => {
+    mockUseAuth.mockReturnValue(LOGGED_IN);
+    mockSegments = ["(app)"];
+    const view = await render(<RootLayout />);
+    await act(async () => {});
+    expect(mockRouterReplace).not.toHaveBeenCalled();
+
+    mockUseAuth.mockReturnValue(LOGGED_OUT);
+    await view.rerender(<RootLayout />);
+    await act(async () => {});
+    expect(mockRouterReplace).toHaveBeenLastCalledWith("/(auth)/get-started");
+
+    mockUseAuth.mockReturnValue(LOGGED_IN);
+    await view.rerender(<RootLayout />);
+    await act(async () => {});
+    mockSegments = ["(auth)", "get-started"];
+    await view.rerender(<RootLayout />);
+    await act(async () => {});
+    expect(mockRouterReplace).toHaveBeenLastCalledWith("/(app)");
+  });
+
   it("読み込み中 (loading) はまだリダイレクトしない", async () => {
     mockSegments = ["(app)"];
     mockUseAuth.mockReturnValue({ ...LOGGED_OUT, loading: true });
