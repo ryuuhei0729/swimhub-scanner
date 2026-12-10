@@ -6,7 +6,7 @@
   "expo": {
     "name": "SH Scanner",
     "slug": "swimhub-scanner-mobile",
-    "version": "2.7.0",
+    "version": "2.8.0",
     "description": "手書きタイム記録表をAIで読み取りデジタル化するアプリ",
     "scheme": "swimhub-scanner",
     "orientation": "portrait",
@@ -27,12 +27,23 @@
         "expo-build-properties",
         {
           "ios": {
+            "deploymentTarget": "16.4",
             "useFrameworks": "static",
             "buildReactNativeFromSource": true
           }
         }
       ],
-      "./plugins/withFmtFix",
+      "./plugins/withIosPodsDeploymentTarget",
+      [
+        "expo-splash-screen",
+        {
+          "image": "./assets/icon.png",
+          "resizeMode": "contain",
+          "backgroundColor": "#EFF6FF",
+          "imageWidth": 200,
+          "ios": { "enableFullScreenImage_legacy": true }
+        }
+      ],
       [
         "react-native-google-mobile-ads",
         {
@@ -42,11 +53,6 @@
         }
       ]
     ],
-    "splash": {
-      "image": "./assets/icon.png",
-      "resizeMode": "contain",
-      "backgroundColor": "#EFF6FF"
-    },
     "ios": {
       "supportsTablet": true,
       "bundleIdentifier": "app.swim-hub.scanner",

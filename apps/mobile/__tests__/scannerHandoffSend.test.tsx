@@ -29,6 +29,13 @@ import { i18nResources } from "@swimhub-scanner/i18n";
 // ScannerScreen はテンプレート画像のピンチズームに reanimated を使う。native 部分は jest に無いので
 // パッケージ公式の mock を当てる (無いと import 時に WorkletsError で落ちる)
 jest.mock("react-native-worklets", () => jest.requireActual("react-native-worklets/src/mock"));
+// reanimated 4.7.1 (Expo SDK 58) の公式 mock は実物の src/index を読み込み、その初期化
+// (src/initializers.native.ts の initializeReanimatedModule) が、jest で使われる JSReanimated の
+// setCSSEventHandler を呼んで「not available in JSReanimated」で throw する。
+// 公式 mock (API の揃ったスタブ) はそのまま使い、この初期化だけを止める
+jest.mock("react-native-reanimated/src/initializers", () => ({
+  initializeReanimatedModule: () => {},
+}));
 jest.mock("react-native-reanimated", () => jest.requireActual("react-native-reanimated/mock"));
 
 const mockPush = jest.fn();

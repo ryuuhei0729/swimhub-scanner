@@ -1,4 +1,4 @@
-import React, { useRef, useState } from "react";
+import React, { useRef, useState, type ComponentRef } from "react";
 import { View, Text, TouchableOpacity, ActivityIndicator, Alert, StyleSheet } from "react-native";
 import * as FileSystem from "expo-file-system/legacy";
 import * as Sharing from "expo-sharing";
@@ -35,7 +35,7 @@ export const ExportSheet: React.FC = () => {
   const { t } = useTranslation();
   const { menu, swimmers } = useScanResultStore();
   const [exporting, setExporting] = useState(false);
-  const exportRef = useRef<View>(null);
+  const exportRef = useRef<ComponentRef<typeof View>>(null);
 
   if (!menu || swimmers.length === 0) return null;
 
