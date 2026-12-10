@@ -9,6 +9,12 @@
  * - ResultTable / ExportSheet は置き場所を確かめるためのスタブに差し替える
  *   (中身のテストは各コンポーネントの責務。ここでは store を直接更新して「編集」を表す)
  * - Supabase は lib/supabase の `supabase` を getter で差し替え、null の場合も試す
+ *
+ * ゲスト廃止 (トラック1 D2・成功条件 8) で書き換えた点:
+ * - ゲストのログインシート (旧 S3 / §4 52) の describe と「ゲストで結果 → ログイン後に送る」を削除した。
+ *   (app) にはログイン済みしか入れず、送信ボタンは常に送信に進む
+ * - 送信先アカウントは常に表示する (旧「ゲストには出さない」を置き換え)
+ * - 末尾に、同じ画面 (ScannerScreen) のホーム側 (プラン表示・日次上限・解析) の describe を足した
  */
 import React from "react";
 import { Alert, Linking, Platform } from "react-native";
@@ -48,7 +54,6 @@ jest.mock("react-i18next", () => ({
 
 type MockAuth = {
   user: { id: string; email: string; user_metadata: Record<string, unknown> } | null;
-  isGuest: boolean;
   isAuthenticated: boolean;
   subscription: SubscriptionInfo | null;
 };
@@ -82,14 +87,8 @@ jest.mock("@/lib/api-client", () => {
       }),
     ),
     scanTimesheet: jest.fn(),
-    guestScanTimesheet: jest.fn(),
   };
 });
-jest.mock("@/lib/guest-daily-limit", () => ({
-  canGuestScanToday: jest.fn(() => Promise.resolve(true)),
-  recordGuestScan: jest.fn(() => Promise.resolve()),
-  getGuestTodayCount: jest.fn(() => Promise.resolve(0)),
-}));
 jest.mock("@/lib/timesheet-print", () => ({
   shareTimesheetPdf: jest.fn(),
   shareTimesheetImage: jest.fn(),
@@ -107,8 +106,23 @@ jest.mock("@/lib/ads/ad-eligibility", () => ({
 jest.mock("@/components/ads/AdPrivacyOptionsLink", () => ({
   AdPrivacyOptionsLink: () => null,
 }));
+// ホーム側の describe が、渡されたプラン・残り回数・上限を確かめる (描画はしない)
+const mockUsageIndicatorProps: Array<{
+  plan: string;
+  remaining: number | null;
+  dailyLimit: number | null;
+  onUpsellPress: () => void;
+}> = [];
 jest.mock("@/components/plan/UsageIndicator", () => ({
-  UsageIndicator: () => null,
+  UsageIndicator: (props: (typeof mockUsageIndicatorProps)[number]) => {
+    mockUsageIndicatorProps.push(props);
+    return null;
+  },
+}));
+jest.mock("expo-image-picker", () => ({
+  launchImageLibraryAsync: jest.fn(),
+  launchCameraAsync: jest.fn(),
+  requestCameraPermissionsAsync: jest.fn(() => Promise.resolve({ granted: true })),
 }));
 jest.mock("@/components/scanner/ResultTable", () => {
   const { Text: RNText } = jest.requireActual<typeof import("react-native")>("react-native");
@@ -141,8 +155,11 @@ jest.mock("@/lib/supabase", () => ({
   clearMmkvCaches: jest.fn(),
 }));
 
+import { ActionSheetIOS } from "react-native";
+import * as ImagePicker from "expo-image-picker";
 import ScannerScreen from "../app/(app)/index";
 import { useScanResultStore } from "../stores/scanResultStore";
+import { getUserStatus, scanTimesheet } from "@/lib/api-client";
 
 // ---------------------------------------------------------------------------
 // フィクスチャ・ヘルパー
@@ -170,13 +187,9 @@ const PREMIUM: SubscriptionInfo = {
 function loggedIn(subscription: SubscriptionInfo = FREE): MockAuth {
   return {
     user: { id: "user-1", email: EMAIL, user_metadata: {} },
-    isGuest: false,
     isAuthenticated: true,
     subscription,
   };
-}
-function guest(): MockAuth {
-  return { user: null, isGuest: true, isAuthenticated: false, subscription: null };
 }
 
 function times(n: number, start = 65): (number | null)[] {
@@ -354,59 +367,29 @@ describe("結果画面の「SwimHub に送る」 (S2 / §4 33)", () => {
 });
 
 // ---------------------------------------------------------------------------
-// S3 / §4 52: ゲストとログインからの復帰
+// ゲスト廃止後: ログインのシートは無く、押すと送信に進む (トラック1 D2)
 // ---------------------------------------------------------------------------
 
-describe("ゲスト (S3 / §4 33・52)", () => {
-  beforeEach(() => {
-    mockAuth = guest();
-  });
-
-  it("ゲストにもボタンは同じ位置に出る", async () => {
-    seedStore();
-    await render(<ScannerScreen />);
-    expect(sendButton()).toBeTruthy();
-  });
-
-  it("押すとログインを促すシートが出て、送信はしない", async () => {
+describe("ログインのシートが無い (トラック1 D2)", () => {
+  it("押すとログインを促すシートを出さずに insert へ進む", async () => {
     seedStore();
     await render(<ScannerScreen />);
     await pressSend();
-    expect(await screen.findByText("scannerHandoff.loginRequired")).toBeTruthy();
-    expect(mockFrom).not.toHaveBeenCalled();
-    expect(mockInsert).not.toHaveBeenCalled();
-    expect(openURLSpy).not.toHaveBeenCalled();
+    await waitFor(() => expect(mockInsert).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("scannerHandoff.loginRequired")).toBeNull();
+    expect(screen.queryByText("scannerHandoff.goToLogin")).toBeNull();
+    expect(mockPush).not.toHaveBeenCalledWith("/(app)/login-method");
+    expect(mockPush).not.toHaveBeenCalledWith("/(app)/email-signup");
   });
 
-  it("シートのログインは /(app)/login-method へ (get-started ではない)", async () => {
+  it("AuthProvider の値に旧版の isGuest: true が残っていても、ログイン済みならシートを出さずに送り、送信先を出す", async () => {
+    mockAuth = { ...loggedIn(), isGuest: true } as MockAuth;
     seedStore();
     await render(<ScannerScreen />);
+    expect(screen.getByText(/scannerHandoff\.sendingAccount/)).toBeTruthy();
     await pressSend();
-    await fireEvent.press(await screen.findByText("scannerHandoff.goToLogin"));
-    expect(mockPush).toHaveBeenCalledWith("/(app)/login-method");
-    expect(mockPush).not.toHaveBeenCalledWith("/(auth)/get-started");
-    expect(mockReplace).not.toHaveBeenCalled();
-  });
-
-  it("シートの新規登録は /(app)/email-signup へ ((app) スタックの中なので結果画面が残る。§7.1-6)", async () => {
-    seedStore();
-    await render(<ScannerScreen />);
-    await pressSend();
-    await fireEvent.press(await screen.findByText("scannerHandoff.goToSignUp"));
-    expect(mockPush).toHaveBeenCalledWith("/(app)/email-signup");
-    expect(mockPush).not.toHaveBeenCalledWith("/(auth)/email-signup");
-    expect(mockReplace).not.toHaveBeenCalled();
-    expect(useScanResultStore.getState().menu).not.toBeNull();
-  });
-
-  it("シートを開いてもログインに行っても、store の解析結果は消えない", async () => {
-    const result = sampleResult();
-    seedStore(result);
-    await render(<ScannerScreen />);
-    await pressSend();
-    await fireEvent.press(await screen.findByText("scannerHandoff.goToLogin"));
-    expect(useScanResultStore.getState().menu).toEqual(result.menu);
-    expect(useScanResultStore.getState().swimmers).toHaveLength(2);
+    await waitFor(() => expect(mockInsert).toHaveBeenCalledTimes(1));
+    expect(screen.queryByText("scannerHandoff.loginRequired")).toBeNull();
   });
 });
 
@@ -425,25 +408,23 @@ describe("ログインから戻ったときの step の復元 (S3 / §4 52)", ()
     expect(screen.queryByText("scanner.resultHeader")).toBeNull();
   });
 
-  it("ゲストで結果 → (AuthGate の replace で画面が作り直される) → ログイン済みで結果画面が残り、そのまま送れる", async () => {
-    mockAuth = guest();
+  it("結果画面 → (セッション切れで get-started へ。再ログイン後に AuthGate の replace で画面が作り直される) → 結果画面が残り、そのまま送れる (仕様 52)", async () => {
     const result = sampleResult();
     seedStore(result);
     const first = await render(<ScannerScreen />);
-    await pressSend();
-    await fireEvent.press(await screen.findByText("scannerHandoff.goToLogin"));
+    expect(screen.getByText("scanner.resultHeader")).toBeTruthy();
     await first.unmount();
 
-    // get-started 経由のログインでは AuthGate が /(app) へ replace し、ScannerScreen が作り直される
-    mockAuth = loggedIn();
     await render(<ScannerScreen />);
     expect(screen.getByText("scanner.resultHeader")).toBeTruthy();
+    expect(screen.queryByText("scanner.selectImage")).toBeNull();
     await pressSend();
 
     await waitFor(() => expect(mockInsert).toHaveBeenCalledTimes(1));
     const row = insertedRows()[0]!;
     expect((row.menu as { distance: number }).distance).toBe(result.menu.distance);
     expect((row.swimmers as Array<{ name: string }>).map((s) => s.name)).toEqual(["田中太郎", "鈴木花子"]);
+    await waitFor(() => expect(openURLSpy).toHaveBeenCalledWith(`swimhub://scanner-result/${row.id as string}`));
   });
 });
 
@@ -738,12 +719,15 @@ describe("送り元アカウント・無料プランの補足 (S4b / §4 54)", (
     expect(screen.getByText(/scannerHandoff\.sendingAccount/)).toBeTruthy();
   });
 
-  it("ゲストには送り元アカウントを出さない", async () => {
-    mockAuth = guest();
+  it.each([
+    ["free", FREE],
+    ["Premium", PREMIUM],
+    ["subscription 未取得 (null)", null],
+  ])("送り元アカウントは常に出る (%s)", async (_label, subscription) => {
+    mockAuth = { ...loggedIn(), subscription };
     seedStore();
     await render(<ScannerScreen />);
-    expect(sendButton()).toBeTruthy();
-    expect(screen.queryByText(/scannerHandoff\.sendingAccount/)).toBeNull();
+    expect(screen.getByText(`scannerHandoff.sendingAccount ${JSON.stringify({ email: EMAIL })}`)).toBeTruthy();
   });
 
   const planCases: Array<{
@@ -881,5 +865,155 @@ describe("i18n (S7 / §4 40)", () => {
     expect(ns.appNotInstalledAndroid).toContain("Android");
     // 「読み取り結果」は使わない (Contract §0.2)
     for (const v of Object.values(ns)) expect(v).not.toContain("読み取り結果");
+  });
+});
+
+// ---------------------------------------------------------------------------
+// ホーム (ScannerScreen の画像選択側): ゲスト廃止後のプラン表示・日次上限・解析 (トラック1 成功条件 8)
+// ---------------------------------------------------------------------------
+
+describe("ホーム: ログイン済みのプラン表示と解析 (ゲスト廃止・成功条件 8)", () => {
+  const mockedGetUserStatus = getUserStatus as jest.Mock;
+  const mockedScanTimesheet = scanTimesheet as jest.Mock;
+
+  function userStatus(overrides: Record<string, unknown> = {}) {
+    return {
+      plan: "free",
+      premiumExpiresAt: null,
+      todayScanCount: 0,
+      dailyLimit: 1,
+      maxSwimmers: null,
+      canScan: true,
+      remainingScans: 1,
+      subscriptionStatus: null,
+      tokensUsedToday: 0,
+      tokensRemaining: 1,
+      ...overrides,
+    };
+  }
+
+  function lastUsageProps() {
+    return mockUsageIndicatorProps[mockUsageIndicatorProps.length - 1];
+  }
+
+  let actionSheetSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    mockUsageIndicatorProps.length = 0;
+    mockedGetUserStatus.mockResolvedValue(userStatus());
+    mockedScanTimesheet.mockResolvedValue(sampleResult());
+    (ImagePicker.launchImageLibraryAsync as jest.Mock).mockResolvedValue({
+      canceled: false,
+      assets: [{ uri: "file:///sheet.jpg", base64: "aGVsbG8=", mimeType: "image/jpeg" }],
+    });
+    // iOS のアクションシートで「ライブラリから選ぶ」(index 2) を押したことにする
+    actionSheetSpy = jest
+      .spyOn(ActionSheetIOS, "showActionSheetWithOptions")
+      .mockImplementation((_opts, cb) => cb(2));
+  });
+  afterEach(() => {
+    actionSheetSpy.mockRestore();
+    mockedGetUserStatus.mockResolvedValue(userStatus());
+  });
+
+  async function renderHome() {
+    await render(<ScannerScreen />);
+    await waitFor(() => expect(mockedGetUserStatus).toHaveBeenCalled());
+    await waitFor(() => expect(mockUsageIndicatorProps.length).toBeGreaterThan(0));
+  }
+
+  it("free: 利用状況 API を引き、UsageIndicator は free・日次上限 1・残り 1", async () => {
+    await renderHome();
+
+    expect(lastUsageProps()).toMatchObject({ plan: "free", remaining: 1, dailyLimit: 1 });
+    expect(mockUsageIndicatorProps.some((p) => p.plan === "guest")).toBe(false);
+  });
+
+  it("free: UsageIndicator のアップグレードは paywall へ (get-started ではない)", async () => {
+    await renderHome();
+
+    await act(async () => {
+      lastUsageProps()!.onUpsellPress();
+    });
+    expect(mockPush).toHaveBeenCalledWith("/(app)/paywall");
+    expect(mockPush).not.toHaveBeenCalledWith("/(auth)/get-started");
+  });
+
+  it("上のバーはアカウントのチップで、ゲストのバー・ログインのチップ・ゲストのヒントは無い", async () => {
+    await renderHome();
+
+    expect(screen.getByTestId("home-account-chip")).toBeTruthy();
+    expect(screen.queryByTestId("home-login-chip")).toBeNull();
+    expect(screen.queryByText("scanner.guestMode")).toBeNull();
+    expect(screen.queryByText("scanner.guestLimitHint")).toBeNull();
+    expect(screen.queryByText("scanner.registerUnlockHint")).toBeNull();
+  });
+
+  it("free で今日の1回を使い切ったら上限の案内を出し、押すと paywall へ", async () => {
+    mockedGetUserStatus.mockResolvedValue(
+      userStatus({ canScan: false, remainingScans: 0, todayScanCount: 1, tokensRemaining: 0 }),
+    );
+    await renderHome();
+
+    expect(await screen.findByText("scanner.dailyLimitReached")).toBeTruthy();
+    expect(screen.getByText("scanner.dailyLimitUpgradeLink")).toBeTruthy();
+    expect(screen.queryByText("scanner.dailyLimitRegisterLink")).toBeNull();
+    expect(lastUsageProps()).toMatchObject({ plan: "free", remaining: 0, dailyLimit: 1 });
+
+    await fireEvent.press(screen.getByText("scanner.dailyLimitReached"));
+    expect(mockPush).toHaveBeenCalledWith("/(app)/paywall");
+    expect(mockPush).not.toHaveBeenCalledWith("/(auth)/get-started");
+  });
+
+  it("free で使い切った後に画像を選んでも、解析ボタンは押せず解析しない", async () => {
+    mockedGetUserStatus.mockResolvedValue(
+      userStatus({ canScan: false, remainingScans: 0, todayScanCount: 1, tokensRemaining: 0 }),
+    );
+    await renderHome();
+    await fireEvent.press(screen.getByText("scanner.selectImage"));
+    await screen.findByText("scanner.scan");
+
+    await fireEvent.press(screen.getByText("scanner.scan"));
+
+    expect(mockedScanTimesheet).not.toHaveBeenCalled();
+  });
+
+  it("Premium: UsageIndicator は premium・上限なし (無制限) で、上限の案内は出ない", async () => {
+    mockAuth = loggedIn(PREMIUM);
+    mockedGetUserStatus.mockResolvedValue(
+      userStatus({ plan: "premium", subscriptionStatus: "active", canScan: true, dailyLimit: null, remainingScans: null }),
+    );
+    await renderHome();
+
+    expect(lastUsageProps()).toMatchObject({ plan: "premium", remaining: null, dailyLimit: null });
+    expect(screen.queryByText("scanner.dailyLimitReached")).toBeNull();
+  });
+
+  it("画像を選んで解析すると、ログイン用の scanTimesheet を1回呼び、結果画面に進む", async () => {
+    await renderHome();
+    await fireEvent.press(screen.getByText("scanner.selectImage"));
+    await fireEvent.press(await screen.findByText("scanner.scan"));
+
+    await waitFor(() => expect(mockedScanTimesheet).toHaveBeenCalledTimes(1));
+    expect(mockedScanTimesheet).toHaveBeenCalledWith({ image: "aGVsbG8=", mimeType: "image/jpeg" });
+    expect(await screen.findByText("scanner.resultHeader")).toBeTruthy();
+    // 結果画面に「登録してもっと使う」(ゲスト向け) は出ない。送信ボタンと送信先は出る
+    expect(screen.queryByText("scanner.registerForMore")).toBeNull();
+    expect(sendButton()).toBeTruthy();
+    expect(screen.getByText(/scannerHandoff\.sendingAccount/)).toBeTruthy();
+  });
+
+  it("サーバーが日次上限 (DAILY_LIMIT_EXCEEDED) を返したら上限の文言を出し、画像選択に戻る", async () => {
+    const { ApiError } = jest.requireMock("@/lib/api-client") as {
+      ApiError: new (message: string, code: string) => Error;
+    };
+    mockedScanTimesheet.mockRejectedValueOnce(new ApiError("limit", "DAILY_LIMIT_EXCEEDED"));
+    await renderHome();
+    await fireEvent.press(screen.getByText("scanner.selectImage"));
+    await fireEvent.press(await screen.findByText("scanner.scan"));
+
+    await waitFor(() => expect(mockedScanTimesheet).toHaveBeenCalledTimes(1));
+    expect(await screen.findByText("scanner.dailyLimitReached")).toBeTruthy();
+    expect(screen.queryByText("scanner.resultHeader")).toBeNull();
   });
 });

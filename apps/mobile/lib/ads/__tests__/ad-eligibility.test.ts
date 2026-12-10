@@ -17,14 +17,10 @@ function status(overrides: Partial<UserStatusResponse> = {}): UserStatusResponse
   };
 }
 
-const base = { isPremium: false, isGuest: false, isAuthenticated: true, userStatus: status() };
+// ゲストは廃止 (トラック1 D2)。入力に isGuest は無い
+const base = { isPremium: false, isAuthenticated: true, userStatus: status() };
 
 describe("shouldShowAds", () => {
-  it("ゲストには広告を出す", () => {
-    expect(
-      shouldShowAds({ isPremium: false, isGuest: true, isAuthenticated: false, userStatus: null }),
-    ).toBe(true);
-  });
 
   it("サーバーで free と確認できたログインユーザーには広告を出す", () => {
     expect(shouldShowAds(base)).toBe(true);
@@ -66,9 +62,16 @@ describe("shouldShowAds", () => {
     ).toBe(true);
   });
 
-  it("未ログインかつゲストでもない場合は出さない", () => {
-    expect(
-      shouldShowAds({ isPremium: false, isGuest: false, isAuthenticated: false, userStatus: null }),
-    ).toBe(false);
+  it("未ログインには出さない (プランが確定しない)", () => {
+    expect(shouldShowAds({ isPremium: false, isAuthenticated: false, userStatus: null })).toBe(false);
+  });
+
+  it("未ログインなら、利用状況が free を返していても出さない", () => {
+    expect(shouldShowAds({ isPremium: false, isAuthenticated: false, userStatus: status() })).toBe(false);
+  });
+
+  it("旧版の isGuest: true が渡されても、未ログインなら出さない (ゲスト用の広告判定は残らない)", () => {
+    const legacyInput = { isPremium: false, isGuest: true, isAuthenticated: false, userStatus: null };
+    expect(shouldShowAds(legacyInput as Parameters<typeof shouldShowAds>[0])).toBe(false);
   });
 });

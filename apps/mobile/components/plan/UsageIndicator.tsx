@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next";
 import { colors, spacing, radius, fontSize } from "@/theme";
 
 export type UsageIndicatorProps = {
-  plan: "guest" | "free" | "premium";
+  plan: "free" | "premium";
   remaining: number | null; // null = unlimited (premium)
   dailyLimit: number | null; // null = unlimited
   onUpsellPress: () => void;
@@ -38,11 +38,6 @@ export function UsageIndicator({
   const progress = limit > 0 ? Math.min(1, used / limit) : 0;
   const isExhausted = remaining !== null && remaining <= 0;
 
-  const upsellLabel =
-    plan === "guest"
-      ? t("usageIndicator.guestUpsell")
-      : t("usageIndicator.freeUpsell");
-
   return (
     <View style={styles.container}>
       <View style={styles.countRow}>
@@ -69,7 +64,7 @@ export function UsageIndicator({
       </View>
 
       <TouchableOpacity style={styles.upsellButton} onPress={onUpsellPress}>
-        <Text style={styles.upsellText}>{upsellLabel}</Text>
+        <Text style={styles.upsellText}>{t("usageIndicator.freeUpsell")}</Text>
       </TouchableOpacity>
     </View>
   );

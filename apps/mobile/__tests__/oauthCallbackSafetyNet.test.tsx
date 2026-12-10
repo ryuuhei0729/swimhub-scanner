@@ -67,7 +67,6 @@ jest.mock("../contexts/AuthProvider", () => ({
   useAuth: () => ({
     user: null,
     isAuthenticated: false,
-    isGuest: true,
     loading: false,
     transitioning: false,
     pendingRecoveryCheck: false,

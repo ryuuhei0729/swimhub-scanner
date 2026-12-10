@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { View, Text, Pressable, StyleSheet, Image } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
-import { useRouter, useSegments } from "expo-router";
+import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
 import { useTranslation } from "react-i18next";
 import { useGoogleAuth } from "@/hooks/useGoogleAuth";
@@ -12,16 +12,9 @@ import { LastUsedBadge } from "@/components/auth/LastUsedBadge";
 import { loadLastLoginMethod, type LoginMethod } from "@/lib/lastLoginMethod";
 import { colors, spacing, radius, fontSize } from "@/theme";
 
-/**
- * (auth)/(app) 両方のグループからこの画面が呼ばれる（ゲストが (app) 内からログインする
- * 導線もあるため）。所属グループを見て遷移先を切り替え、別グループのスタックへ
- * 迷い込まないようにする。
- */
 export default function LoginMethodScreen() {
   const { t } = useTranslation();
   const router = useRouter();
-  const segments = useSegments();
-  const emailLoginHref = segments[0] === "(app)" ? "/(app)/email-login" : "/(auth)/email-login";
   const {
     signInWithGoogle,
     loading: googleLoading,
@@ -118,7 +111,7 @@ export default function LoginMethodScreen() {
                 isLoading && styles.buttonDisabled,
                 pressed && !isLoading && styles.emailButtonPressed,
               ]}
-              onPress={() => router.push(emailLoginHref)}
+              onPress={() => router.push("/(auth)/email-login")}
               disabled={isLoading}
               accessibilityRole="button"
               accessibilityLabel={a11yLabel("email", t("auth.loginMethod.withEmail"))}

@@ -28,8 +28,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 import { useTranslation } from "react-i18next";
 import * as ImagePicker from "expo-image-picker";
 import { useRouter } from "expo-router";
-import { getUserStatus, scanTimesheet, guestScanTimesheet, ApiError } from "@/lib/api-client";
-import { canGuestScanToday, recordGuestScan, getGuestTodayCount } from "@/lib/guest-daily-limit";
+import { getUserStatus, scanTimesheet, ApiError } from "@/lib/api-client";
 import { PLAN_LIMITS, checkIsPremium } from "@swimhub-scanner/shared";
 import { useAuth } from "@/contexts/AuthProvider";
 import { useScanResultStore } from "@/stores/scanResultStore";
@@ -51,7 +50,6 @@ import {
 } from "@/lib/ads/interstitial-ad";
 import { prepareAdsSdk } from "@/lib/ads/ads-sdk";
 import { shouldShowAds } from "@/lib/ads/ad-eligibility";
-import { AdPrivacyOptionsLink } from "@/components/ads/AdPrivacyOptionsLink";
 import { colors, spacing, radius, fontSize } from "@/theme";
 import { UsageIndicator } from "@/components/plan/UsageIndicator";
 
@@ -59,7 +57,7 @@ type Step = "idle" | "scanning" | "result";
 
 export default function ScannerScreen() {
   const { t } = useTranslation();
-  const { user, isGuest, isAuthenticated, subscription } = useAuth();
+  const { user, isAuthenticated, subscription } = useAuth();
   const router = useRouter();
 
   // ログインから戻って画面が作り直されても (AuthGate の replace など)、store に結果があれば結果画面から始める
@@ -70,8 +68,6 @@ export default function ScannerScreen() {
   const [imageBase64, setImageBase64] = useState<string | null>(null);
   const [imageMimeType, setImageMimeType] = useState<string>("image/jpeg");
   const [userStatus, setUserStatus] = useState<UserStatusResponse | null>(null);
-  const [guestCanScan, setGuestCanScan] = useState<boolean>(true);
-  const [guestTodayCount, setGuestTodayCount] = useState<number>(0);
   const [error, setError] = useState<string | null>(null);
   const [statusLoading, setStatusLoading] = useState(true);
   const [statusError, setStatusError] = useState(false);
@@ -105,21 +101,11 @@ export default function ScannerScreen() {
     setStatusLoading(true);
     setStatusError(false);
     try {
-      if (isGuest) {
-        const canScan = await canGuestScanToday();
-        const todayCount = await getGuestTodayCount();
-        setGuestCanScan(canScan);
-        setGuestTodayCount(todayCount);
-        setUserStatus(null);
-      } else if (isAuthenticated) {
+      if (isAuthenticated) {
         const status = await getUserStatus();
         setUserStatus(status);
-        setGuestCanScan(true);
-        setGuestTodayCount(0);
       } else {
         setUserStatus(null);
-        setGuestCanScan(true);
-        setGuestTodayCount(0);
       }
     } catch (err) {
       console.error("ステータスの取得に失敗:", err);
@@ -128,7 +114,7 @@ export default function ScannerScreen() {
     } finally {
       setStatusLoading(false);
     }
-  }, [isGuest, isAuthenticated]);
+  }, [isAuthenticated]);
 
   const handleRefresh = useCallback(async () => {
     setRefreshing(true);
@@ -141,7 +127,7 @@ export default function ScannerScreen() {
   }, [fetchStatus]);
 
   // 広告を出してよいユーザーか（プランが確定していない間は出さない）
-  const showAds = shouldShowAds({ isPremium, isGuest, isAuthenticated, userStatus });
+  const showAds = shouldShowAds({ isPremium, isAuthenticated, userStatus });
 
   // 広告対象ユーザーの場合のみ、同意取得 (UMP) → SDK 初期化 → コントローラー生成を行う。
   // 画面表示時に行うことで、EEA 等の同意フォームが「画像選択の途中」に割り込まないようにする。
@@ -290,9 +276,7 @@ export default function ScannerScreen() {
 
     // 権限チェック: トークン不足の場合はペイウォールに遷移
     if (!canScan) {
-      if (isGuest) {
-        router.push("/(auth)/get-started");
-      } else if (isAuthenticated) {
+      if (isAuthenticated) {
         router.push("/(app)/paywall");
       }
       return;
@@ -308,11 +292,7 @@ export default function ScannerScreen() {
         image: imageBase64,
         mimeType: imageMimeType as "image/jpeg" | "image/png",
       };
-      const response = isGuest ? await guestScanTimesheet(request) : await scanTimesheet(request);
-      // ゲスト: 解析成功時のみ日次利用を記録
-      if (isGuest) {
-        await recordGuestScan();
-      }
+      const response = await scanTimesheet(request);
 
       // --- 解析成功: 結果の上にインタースティシャル広告を表示（premium は広告なし） ---
       // - 読み込みが間に合っていなければ待たずに結果へ進む
@@ -336,7 +316,6 @@ export default function ScannerScreen() {
       fetchStatus();
     } catch (err) {
       setStep("idle");
-      // ゲストでAPIエラーの場合、消費したトークンは戻さない（不正防止）
       if (err instanceof ApiError) {
         switch (err.code) {
           case "DAILY_LIMIT_EXCEEDED":
@@ -415,9 +394,6 @@ export default function ScannerScreen() {
   const canScan = (() => {
     // Premium（active / trialing）は常にOK
     if (isPremium) return true;
-    if (isGuest) {
-      return guestCanScan;
-    }
     if (userStatus) {
       return userStatus.canScan;
     }
@@ -438,11 +414,8 @@ export default function ScannerScreen() {
   }, [showAds, adsReady, imageBase64, canScan]);
 
   // 表示用の残り回数
-  const dailyLimit = PLAN_LIMITS.guest.dailyScanLimit ?? 1;
-  const guestRemaining = Math.max(0, dailyLimit - guestTodayCount);
   const displayTokens = (() => {
     if (isPremium) return null; // Premium は無制限
-    if (isGuest) return guestRemaining;
     if (userStatus?.tokensRemaining !== undefined) return userStatus.tokensRemaining;
     return null;
   })();
@@ -512,15 +485,6 @@ export default function ScannerScreen() {
             <Text style={styles.resetButtonText}>{t("scanner.newScanReset")}</Text>
           </TouchableOpacity>
 
-          {isGuest && (
-            <TouchableOpacity
-              style={styles.signupPromptButton}
-              onPress={() => router.push("/(auth)/get-started")}
-            >
-              <Text style={styles.signupPromptText}>{t("scanner.registerForMore")}</Text>
-            </TouchableOpacity>
-          )}
-
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
         </KeyboardAvoidingView>
@@ -545,7 +509,7 @@ export default function ScannerScreen() {
       >
         {/* Top bar: auth chip */}
         <View style={styles.topBar}>
-          {isAuthenticated ? (
+          {isAuthenticated && (
             <Pressable
               testID="home-account-chip"
               style={styles.accountChip}
@@ -556,18 +520,6 @@ export default function ScannerScreen() {
                 {user?.user_metadata?.name || user?.email || t("scanner.account")}
               </Text>
             </Pressable>
-          ) : (
-            <View style={styles.guestBar}>
-              <Text style={styles.guestLabel}>{t("scanner.guestMode")}</Text>
-              <Pressable
-                testID="home-login-chip"
-                style={styles.loginChip}
-                onPress={() => router.push("/(app)/login-method")}
-              >
-                <Text style={styles.loginChipText}>{t("common.login")}</Text>
-                <Ionicons name="arrow-forward" size={14} color={colors.white} />
-              </Pressable>
-            </View>
           )}
         </View>
 
@@ -598,16 +550,10 @@ export default function ScannerScreen() {
           {/* Usage indicator inside card */}
           {!statusLoading && (
             <UsageIndicator
-              plan={isPremium ? "premium" : isGuest ? "guest" : "free"}
+              plan={isPremium ? "premium" : "free"}
               remaining={displayTokens}
-              dailyLimit={isPremium ? null : (PLAN_LIMITS[isGuest ? "guest" : "free"].dailyScanLimit ?? 1)}
-              onUpsellPress={() => {
-                if (isGuest) {
-                  router.push("/(auth)/get-started");
-                } else {
-                  router.push("/(app)/paywall");
-                }
-              }}
+              dailyLimit={isPremium ? null : (PLAN_LIMITS.free.dailyScanLimit ?? 1)}
+              onUpsellPress={() => router.push("/(app)/paywall")}
             />
           )}
 
@@ -683,37 +629,18 @@ export default function ScannerScreen() {
             !canScan && !statusLoading && (
               <Pressable
                 style={styles.limitBanner}
-                onPress={() => {
-                  if (isGuest) {
-                    router.push("/(auth)/get-started");
-                  } else {
-                    router.push("/(app)/paywall");
-                  }
-                }}
+                onPress={() => router.push("/(app)/paywall")}
               >
                 <Text style={styles.limitBannerText}>
                   {t("scanner.dailyLimitReached")}
                 </Text>
                 <Text style={styles.limitBannerLink}>
-                  {isGuest ? t("scanner.dailyLimitRegisterLink") : t("scanner.dailyLimitUpgradeLink")}
+                  {t("scanner.dailyLimitUpgradeLink")}
                 </Text>
               </Pressable>
             )
           )}
         </View>
-
-        {/* Guest hint below card */}
-        {!isAuthenticated && (
-          <View style={styles.guestHintRow}>
-            <Text style={styles.guestHintText}>{t("scanner.guestLimitHint")}</Text>
-            <Text style={styles.guestHintSub}>{t("scanner.registerUnlockHint")}</Text>
-          </View>
-        )}
-
-        {/* 広告のプライバシー設定（EEA 等で必要な場合のみ表示。ログインユーザーはアカウント画面から） */}
-        {isGuest && (
-          <AdPrivacyOptionsLink containerStyle={styles.guestHintRow} style={styles.guestHintSub} />
-        )}
 
         {/* Collapsible template section */}
         <View style={styles.templateSection}>
@@ -838,30 +765,6 @@ const styles = StyleSheet.create({
     fontWeight: "600",
     color: colors.primary,
     flexShrink: 1,
-  },
-  guestBar: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  guestLabel: {
-    fontSize: fontSize.sm,
-    color: colors.mutedLight,
-    fontWeight: "500",
-  },
-  loginChip: {
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.xs,
-    backgroundColor: colors.primary,
-    borderRadius: radius.xxl,
-    paddingVertical: spacing.sm,
-    paddingHorizontal: 14,
-  },
-  loginChipText: {
-    fontSize: fontSize.md,
-    fontWeight: "600",
-    color: colors.white,
   },
   // Hero message
   heroSection: {
@@ -1042,22 +945,6 @@ const styles = StyleSheet.create({
     marginTop: spacing.xs,
     textDecorationLine: "underline",
   },
-  // Guest hint row
-  guestHintRow: {
-    alignItems: "center",
-    gap: 2,
-    marginBottom: spacing.md,
-  },
-  guestHintText: {
-    fontSize: fontSize.xs,
-    color: colors.muted,
-    textAlign: "center",
-  },
-  guestHintSub: {
-    fontSize: fontSize.xs,
-    color: colors.primary,
-    fontWeight: "500",
-  },
   // Collapsible template section
   templateSection: {
     alignItems: "stretch",
@@ -1107,20 +994,6 @@ const styles = StyleSheet.create({
   templateButtonText: {
     color: colors.primary,
     fontSize: fontSize.sm,
-    fontWeight: "600",
-  },
-  signupPromptButton: {
-    marginTop: spacing.md,
-    backgroundColor: colors.background,
-    borderRadius: radius.md,
-    paddingVertical: spacing.md,
-    alignItems: "center",
-    borderWidth: 1,
-    borderColor: colors.primaryBorder,
-  },
-  signupPromptText: {
-    color: colors.primary,
-    fontSize: fontSize.md,
     fontWeight: "600",
   },
   // Result header

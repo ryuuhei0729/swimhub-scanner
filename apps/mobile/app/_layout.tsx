@@ -34,14 +34,12 @@ function SupabaseErrorScreen() {
 
 /**
  * 認証状態に応じてルーティングをガード
- * 初回起動時は get-started 画面に誘導し、ユーザーがゲスト利用を選んだ場合のみゲストモードに入る
- * （スキャン機能はアカウント不要なので、get-started にゲスト利用ボタンを用意する）
+ * 未ログインなら get-started 画面に誘導し、ログイン済みなら (app) へ進める
  */
 function AuthGate() {
   const {
     user,
     isAuthenticated,
-    isGuest,
     loading,
     transitioning,
     pendingRecoveryCheck,
@@ -51,7 +49,7 @@ function AuthGate() {
   const segments = useSegments();
   const router = useRouter();
   const redirectDone = useRef(false);
-  const prevAuthStateRef = useRef({ user: !!user, isGuest });
+  const prevAuthStateRef = useRef({ user: !!user });
   const prevSegmentsRef = useRef<string | undefined>(segments[0]);
   // 同一 code を重複処理しない（getInitialURL が `t` 等の依存変化で再実行された場合や、
   // addEventListener と getInitialURL の両方から同じ URL が渡された場合の二重交換を防ぐ）
@@ -61,10 +59,9 @@ function AuthGate() {
     if (loading || transitioning) return;
 
     const prevUser = prevAuthStateRef.current.user;
-    const prevIsGuest = prevAuthStateRef.current.isGuest;
-    if (prevUser !== !!user || prevIsGuest !== isGuest) {
+    if (prevUser !== !!user) {
       redirectDone.current = false;
-      prevAuthStateRef.current = { user: !!user, isGuest };
+      prevAuthStateRef.current = { user: !!user };
     }
 
     // ルートグループが変わったら再評価する (deep-link や手動遷移をガード)
@@ -77,7 +74,7 @@ function AuthGate() {
 
     const inAuthGroup = segments[0] === "(auth)";
 
-    if (!isAuthenticated && !isGuest && !inAuthGroup) {
+    if (!isAuthenticated && !inAuthGroup) {
       redirectDone.current = true;
       router.replace("/(auth)/get-started");
     } else if (!!user && inAuthGroup && !pendingRecoveryCheck) {
@@ -87,7 +84,6 @@ function AuthGate() {
   }, [
     user,
     isAuthenticated,
-    isGuest,
     loading,
     transitioning,
     pendingRecoveryCheck,

@@ -4,7 +4,6 @@ import type { UserStatusResponse } from "@swimhub-scanner/shared";
 export interface AdEligibilityInput {
   /** AuthProvider の subscription（Supabase / RevenueCat 由来）から判定した Premium 状態 */
   isPremium: boolean;
-  isGuest: boolean;
   isAuthenticated: boolean;
   /** サーバーの利用状況 API の結果。未取得・取得失敗の場合は null */
   userStatus: UserStatusResponse | null;
@@ -20,12 +19,10 @@ export interface AdEligibilityInput {
  */
 export function shouldShowAds({
   isPremium,
-  isGuest,
   isAuthenticated,
   userStatus,
 }: AdEligibilityInput): boolean {
   if (isPremium) return false;
-  if (isGuest) return PLAN_LIMITS.guest.showAds;
   if (!isAuthenticated) return false;
   if (!userStatus) return false;
   // 実効プラン: 有効な Premium 以外（期限切れ・解約済みの premium 含む）は free 扱い
