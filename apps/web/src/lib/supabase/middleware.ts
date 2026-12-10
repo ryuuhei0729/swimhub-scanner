@@ -32,8 +32,9 @@ export async function updateSession(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
-  // ログイン済みで /{locale}/login にアクセス → /{locale} へリダイレクト
-  const loginMatch = pathname.match(/^\/([a-z]{2})\/login$/);
+  // ログイン済みで入口 /{locale}/login・メール画面 /{locale}/login/email にアクセス → /{locale} へリダイレクト
+  // (update-password は recovery のセッションで開くので対象に入れない)
+  const loginMatch = pathname.match(/^\/([a-z]{2})\/login(?:\/email)?$/);
   if (user && loginMatch) {
     return NextResponse.redirect(new URL(`/${loginMatch[1]}`, request.url));
   }

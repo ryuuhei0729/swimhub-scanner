@@ -135,7 +135,7 @@ export function AuthProvider({ children }: { children: ReactNode }) {
 
   const signUpWithEmail = useCallback(async (email: string, password: string, name?: string) => {
     const supabase = getSupabaseBrowserClient()!;
-    const { error } = await supabase.auth.signUp({
+    const { data, error } = await supabase.auth.signUp({
       email,
       password,
       options: {
@@ -144,6 +144,10 @@ export function AuthProvider({ children }: { children: ReactNode }) {
       },
     });
     if (error) throw error;
+    // 登録済みのメールは Supabase がエラーを返さず、identities が空の user を返す
+    if (data?.user && (data.user.identities?.length ?? 0) === 0) {
+      throw new Error("User already registered");
+    }
   }, []);
 
   const signOut = useCallback(async () => {

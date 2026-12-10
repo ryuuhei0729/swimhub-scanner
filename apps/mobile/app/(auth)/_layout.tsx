@@ -9,9 +9,7 @@ export default function AuthLayout() {
       }}
     >
       <Stack.Screen name="get-started" />
-      <Stack.Screen name="login-method" />
-      <Stack.Screen name="email-login" />
-      <Stack.Screen name="email-signup" />
+      <Stack.Screen name="email" />
       <Stack.Screen name="reset-password" />
     </Stack>
   );

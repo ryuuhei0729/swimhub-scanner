@@ -190,6 +190,19 @@ describe("scanner web sitemap", () => {
     });
   });
 
+  // auth-entry Contract (swim-hub/docs/specs/auth-entry.md 3・2-3): メール画面と再設定は noindex の手順の途中のページ。
+  // 入口 /login だけを載せる
+  describe("メール画面・パスワード再設定は対象外 (auth-entry)", () => {
+    it.each(["/login/email", "/reset-password", "/update-password"])("%s を含む URL が無い", (suffix) => {
+      const hits = entries.filter((e) => new URL(e.url).pathname.endsWith(suffix));
+      expect(hits).toEqual([]);
+    });
+
+    it.each(supportedLocales)("/%s/login (入口) は残る", (locale) => {
+      expect(entries.map((e) => e.url)).toContain(`${BASE_URL}/${locale}/login`);
+    });
+  });
+
   // changeFrequency の確認 (仕様の一部)
   describe("changeFrequency 値", () => {
     it("トップページは 'monthly'", () => {

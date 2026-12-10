@@ -16,7 +16,8 @@ import {
  * `/` 固定にしている。これはロケール機構が無いからではなく、移行前の route.ts (git 履歴上、
  * 常に `/ja/login` をハードコードしていた) の挙動を1:1で維持するため。ロケールに追従させる
  * 変更は、この移行とは別に意図的な挙動変更として扱うべき。
- * getDefaultRedirectForOtpType は defaultRedirectPath と同じ `/` を返す (両者を一致させないと
+ * getDefaultRedirectForOtpType は recovery (パスワード再設定メール) のときだけ `/ja/update-password`、
+ * それ以外は defaultRedirectPath と同じ `/` を返す (両者を一致させないと
  * redirect_to 未指定時のフォールバック先が経路によって食い違ってしまう)。
  *
  * OAuth 開始時に redirectTo へ載せた login_method は、セッションが確立した (= ログイン成功)
@@ -32,7 +33,8 @@ export async function GET(request: NextRequest) {
     request,
     defaultRedirectPath: "/",
     loginPath: "/ja/login",
-    getDefaultRedirectForOtpType: () => "/",
+    // recovery はパスワード再設定画面へ。loginPath と同じく ja 固定
+    getDefaultRedirectForOtpType: (type) => (type === "recovery" ? "/ja/update-password" : "/"),
     onSessionEstablished: (_session, { flow }) => {
       if (flow === "code") {
         loginSucceeded = true;

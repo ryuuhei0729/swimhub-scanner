@@ -324,8 +324,9 @@ describe("RootLayout(AuthGate) — 未ログインは get-started へ (ゲスト
     await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/get-started"));
   });
 
-  it("未ログインで (auth) の画面にいる間はリダイレクトしない (get-started・login-method を行き来できる)", async () => {
-    mockSegments = ["(auth)", "login-method"];
+  // auth-entry Contract: (auth) の画面は get-started・email・reset-password。AuthGate は segments[0] しか見ないので判定は同じ
+  it("未ログインで (auth) の画面にいる間はリダイレクトしない (入口とメール画面を行き来できる)", async () => {
+    mockSegments = ["(auth)", "email"];
     mockUseAuth.mockReturnValue(LOGGED_OUT);
     await render(<RootLayout />);
     await act(async () => {});
@@ -334,7 +335,7 @@ describe("RootLayout(AuthGate) — 未ログインは get-started へ (ゲスト
   });
 
   it("ログイン済みで (auth) にいると /(app) へ replace する (ログイン後にホームへ)", async () => {
-    mockSegments = ["(auth)", "email-login"];
+    mockSegments = ["(auth)", "email"];
     mockUseAuth.mockReturnValue(LOGGED_IN);
     await render(<RootLayout />);
 

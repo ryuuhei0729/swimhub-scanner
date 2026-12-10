@@ -39,8 +39,8 @@ beforeEach(() => {
 });
 
 describe("GET /api/auth/callback (scanner) — token_hash フロー (verifyOtp)", () => {
-  it.each(["signup", "recovery", "email_change", "email", "magiclink"])(
-    "%s: 成功時は / へリダイレクトされる (scanner には専用画面が無いため type 不問)",
+  it.each(["signup", "email_change", "email", "magiclink"])(
+    "%s: 成功時は / へリダイレクトされる (recovery 以外は専用画面が無い)",
     async (type) => {
       verifyOtp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
       const res = await GET(
@@ -51,6 +51,32 @@ describe("GET /api/auth/callback (scanner) — token_hash フロー (verifyOtp)"
       expect(location(res)).toBe(`${ORIGIN}/`);
     },
   );
+
+  // Sprint Contract swim-hub/docs/specs/auth-entry.md 2-3: 再設定メールのリンクは /[locale]/update-password へ。
+  // ロケールの決め方 (今の loginPath と同じ ja 固定か、何かから引くか) は実装に任せ、5ロケールのどれかであることだけを見る
+  it("recovery: 成功時は /{locale}/update-password へリダイレクトされる", async () => {
+    verifyOtp.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
+    const res = await GET(
+      makeRequest(`${ORIGIN}/api/auth/callback?token_hash=abc123&type=recovery`),
+    );
+    expect(verifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "abc123" });
+    expect(exchangeCodeForSession).not.toHaveBeenCalled();
+    const url = new URL(location(res));
+    expect(url.origin).toBe(ORIGIN);
+    expect(url.pathname).toMatch(/^\/(ja|en|zh|ko|de)\/update-password$/);
+  });
+
+  it("recovery: verifyOtp が失敗したら update-password へは行かず、入口へエラー付きで戻す", async () => {
+    verifyOtp.mockResolvedValue({
+      data: { session: null },
+      error: { code: "otp_expired", message: "expired" },
+    });
+    const res = await GET(
+      makeRequest(`${ORIGIN}/api/auth/callback?token_hash=expired&type=recovery`),
+    );
+    expect(location(res)).not.toContain("update-password");
+    expect(location(res)).toMatch(/\/(ja|en|zh|ko|de)\/login\?error=otp_expired$/);
+  });
 
   it("未知の type (invite) は verifyOtp を呼ばずに invalid_request へ", async () => {
     const res = await GET(makeRequest(`${ORIGIN}/api/auth/callback?token_hash=abc123&type=invite`));

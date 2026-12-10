@@ -211,6 +211,24 @@ describe("paywall: ログイン済み free (成功条件 12)", () => {
   });
 });
 
+// auth-entry Contract (swim-hub/docs/specs/auth-entry.md 3): 未ログインの防御ガードの行き先を、消える login-method から入口 get-started へ
+describe("paywall: 未ログインの防御ガード (auth-entry)", () => {
+  function loggedOut(): MockAuth {
+    return { user: null, isAuthenticated: false, subscription: null, applyCustomerInfo: jest.fn() };
+  }
+
+  it("未ログインで購入を押すと購入せず、入口 /(auth)/get-started へ push する", async () => {
+    mockAuth = loggedOut();
+    await renderLoaded();
+
+    await fireEvent.press(screen.getByText("paywall.startTrial"));
+
+    await waitFor(() => expect(mockPush).toHaveBeenCalledWith("/(auth)/get-started"));
+    expect(mockPush).not.toHaveBeenCalledWith("/(auth)/login-method");
+    expect(mockPurchasePackage).not.toHaveBeenCalled();
+  });
+});
+
 describe("paywall: Premium (成功条件 12)", () => {
   it("Premium なら「すでに Premium」と出し、購入ボタンは出さない", async () => {
     mockAuth = loggedIn(PREMIUM);
