@@ -97,10 +97,9 @@ describe("GET /api/auth/callback (scanner) — 観点1: token_hash + 有効な t
     expect(location(res)).toBe(`${ORIGIN}/`);
   });
 
-  // scanner は type ごとの専用画面を持たないため (getDefaultRedirectForOtpType が全 type で
-  // "/" を返す)、他の有効な type (recovery/email_change/email/magiclink) でも結果は同一になる。
-  // 個々の type の網羅は既存の route.test.ts (it.each) が担っているため、本ファイルでは代表
-  // として signup のみを扱う。
+  // recovery 以外の type は専用画面を持たないので結果は同一になる。recovery は
+  // /{locale}/update-password へ送る (auth-entry Contract 2-3)。個々の type の網羅は
+  // route.test.ts が担っているため、本ファイルでは代表として signup のみを扱う。
 });
 
 // ============================================================

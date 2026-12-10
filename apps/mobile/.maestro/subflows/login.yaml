@@ -5,8 +5,8 @@
 #   アプリ全体が ${LOCALE} で表示される（swim-hub と同じ仕組み）。
 # - 既にログイン済み（AsyncStorage にセッションが残っている）場合は get-started 画面を
 #   スキップし、そのままホームの表示を待つ。
-# - scanner は未ログイン時 get-started 画面に誘導される。そこの「ログイン」リンク →
-#   メールログイン の順に進む。ログイン成功後の遷移先はナビゲーション状態に依存して
+# - scanner は未ログイン時 get-started 画面 (入口) に誘導される。そこの「メールアドレスで続ける」→
+#   メール画面 (最初に開くのはログイン側) の順に進む。ログイン成功後の遷移先はナビゲーション状態に依存して
 #   揺れるため、最後にアプリを再起動してホーム表示に揃える（セッションは維持される）。
 #
 # 必要な env: APP_ID, LOCALE(例 ja/en), REGION(例 JP/US), APP_EMAIL, APP_PASSWORD
@@ -19,16 +19,14 @@ appId: ${APP_ID}
       "-AppleLocale": "${LOCALE}_${REGION}"
     clearState: false
 
-# 未ログインなら get-started → ログインリンク → email ログイン
+# 未ログインなら get-started → メールアドレスで続ける → ログイン側
 - runFlow:
     when:
       visible:
-        id: "get-started-login-link"
+        id: "get-started-email-button"
     commands:
       - tapOn:
-          id: "get-started-login-link"
-      - tapOn:
-          id: "login-email-method-button"
+          id: "get-started-email-button"
       - tapOn:
           id: "login-email-input"
       - inputText: ${APP_EMAIL}

@@ -119,7 +119,7 @@ export default function ResetPasswordScreen() {
         return;
       }
       setPendingRecoveryCheck(false);
-      router.replace("/(auth)/login-method");
+      router.replace("/(auth)/get-started");
     } finally {
       setCancelling(false);
     }

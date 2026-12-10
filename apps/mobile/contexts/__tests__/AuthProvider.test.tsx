@@ -213,13 +213,15 @@ describe("signOut はこの端末のこのアプリだけをログアウトす�
 // ---------------------------------------------------------------------------
 
 describe("パスワード再設定画面のキャンセル (D2)", () => {
-  it("「ログインに戻る」は signOut({ scope: \"local\" }) だけを呼び、ログイン方法の画面へ移る", async () => {
+  // auth-entry Contract (swim-hub/docs/specs/auth-entry.md 3): login-method は消え、戻り先は入口 get-started
+  it("「ログインに戻る」は signOut({ scope: \"local\" }) だけを呼び、入口 (get-started) へ移る", async () => {
     await renderAuth(<ResetPasswordScreen />);
     await waitForLoaded();
 
     await fireEvent.press(screen.getByLabelText("auth.backToLogin"));
 
-    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/(auth)/login-method"));
+    await waitFor(() => expect(mockReplace).toHaveBeenCalledWith("/(auth)/get-started"));
+    expect(mockReplace).not.toHaveBeenCalledWith("/(auth)/login-method");
     expect(signOutArgs()).toEqual([{ scope: "local" }]);
     expect(mockSignOut).not.toHaveBeenCalledWith(undefined);
   });

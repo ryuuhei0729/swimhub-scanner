@@ -5,7 +5,8 @@
  *   (scanner web のサーバー経路 `apps/web` の X-Guest-Mode・reserveGuestScan は対象外なので読まない)
  * - 成功条件 9: /api/user/migrate-tokens を呼ばない
  * - D2: (app)/login-method・email-login・email-signup の再エクスポートと Screen 宣言を消す
- * - 成功条件 5: 5ロケールのキー集合が一致し、新しいキーがあり、mobile だけが使っていたゲスト用のキーが消える。
+ *   ((auth) 側の同名の画面も auth-entry Contract で消える。そちらは authEntry.static.test.ts)
+ * - 成功条件 5: 5ロケールのキー集合が一致し、mobile だけが使っていたゲスト用のキーが消える。
  *   web が使うキー (scanner.loginToScan・scannerHandoff.loginRequired/goToLogin/goToSignUp) は残す
  *   (apps/web/src/components/scanner/ScannerFlow.tsx が使っている。2026-12-07 に rg で実測)
  *
@@ -75,10 +76,9 @@ describe("ソースにゲストの識別子が残っていない (成功条件 4
 });
 
 describe("(app) 内のログイン画面の再エクスポートが無い (D2)", () => {
+  // (auth) 側の同名の画面は auth-entry Contract で消える (authEntry.static.test.ts で見る)
   it.each(["login-method.tsx", "email-login.tsx", "email-signup.tsx"])("app/(app)/%s が無い", (file) => {
     expect(fs.existsSync(path.join(MOBILE_ROOT, "app", "(app)", file))).toBe(false);
-    // (auth) 側は残る
-    expect(fs.existsSync(path.join(MOBILE_ROOT, "app", "(auth)", file))).toBe(true);
   });
 
   it("(app)/_layout.tsx に login-method・email-login・email-signup の Screen 宣言が無い", () => {
@@ -141,24 +141,13 @@ const KEPT_FOR_WEB = [
   "scannerHandoff.goToSignUp",
 ];
 
-const NEW_KEYS = { "auth.getStarted.haveAccount": "アカウントをお持ちの方は", "auth.getStarted.loginLink": "ログイン" };
+// ゲスト廃止で足した auth.getStarted.haveAccount・loginLink (「アカウントをお持ちの方は ログイン」) は、
+// auth-entry Contract (swim-hub/docs/specs/auth-entry.md 1-5) で行き来の行ごと無くなるので、ここでの存在の確認は外した。
+// 新しい入口のキーは authEntry.static.test.ts で見る
 
 describe("i18n (成功条件 5)", () => {
   it.each(LOCALES.filter((l) => l !== "ja"))("%s のキー集合が ja と一致する", (locale) => {
     expect(Object.keys(flat[locale]).sort()).toEqual(Object.keys(flat.ja).sort());
-  });
-
-  it.each(Object.entries(NEW_KEYS))("ja の %s は「%s」", (key, value) => {
-    expect(flat.ja[key]).toBe(value);
-  });
-
-  it.each(LOCALES.filter((l) => l !== "ja"))("%s に新しいキーが訳されて入っている (空でなく、かなが残っていない)", (locale) => {
-    for (const key of Object.keys(NEW_KEYS)) {
-      const v = flat[locale][key];
-      expect(typeof v).toBe("string");
-      expect(v!.trim().length).toBeGreaterThan(0);
-      expect(v).not.toMatch(/[\u3040-\u30ff]/);
-    }
   });
 
   it.each(LOCALES)("%s からゲスト用のキーが消えている", (locale) => {

@@ -1,5 +1,5 @@
-import React, { useState } from "react";
-import { View, Text, Pressable, StyleSheet, ActivityIndicator, Linking, Image, ScrollView } from "react-native";
+import React, { useEffect, useState } from "react";
+import { View, Text, Pressable, StyleSheet, Linking, Image, ScrollView } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 import { useRouter } from "expo-router";
 import { Feather } from "@expo/vector-icons";
@@ -8,6 +8,8 @@ import { useGoogleAuth } from "@/hooks/useGoogleAuth";
 import { useAppleAuth } from "@/hooks/useAppleAuth";
 import { AppleLoginButton } from "@/components/auth/AppleLoginButton";
 import { GoogleLoginButton } from "@/components/auth/GoogleLoginButton";
+import { LastUsedBadge } from "@/components/auth/LastUsedBadge";
+import { loadLastLoginMethod, type LoginMethod } from "@/lib/lastLoginMethod";
 import { colors, spacing, radius, fontSize } from "@/theme";
 
 export default function GetStartedScreen() {
@@ -27,17 +29,32 @@ export default function GetStartedScreen() {
     isAvailable: isAppleAvailable,
   } = useAppleAuth();
   const [error, setError] = useState<string | null>(null);
+  const [lastLoginMethod, setLastLoginMethod] = useState<LoginMethod | null>(null);
+
+  useEffect(() => {
+    let cancelled = false;
+    loadLastLoginMethod().then((method) => {
+      if (!cancelled) setLastLoginMethod(method);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, []);
 
   const isLoading = googleLoading || appleLoading;
 
-  const handleAppleSignup = async () => {
+  // バッジは読み上げ対象外のため、該当ボタンの読み上げラベルに「直近で利用」を含める
+  const a11yLabel = (method: LoginMethod, label: string) =>
+    lastLoginMethod === method ? `${label}, ${t("auth.loginMethod.lastUsed")}` : label;
+
+  const handleAppleLogin = async () => {
     if (appleLoading) return;
     setError(null);
     clearAppleError();
     await signInWithApple();
   };
 
-  const handleGoogleSignup = async () => {
+  const handleGoogleLogin = async () => {
     if (googleLoading) return;
     setError(null);
     clearGoogleError();
@@ -48,7 +65,7 @@ export default function GetStartedScreen() {
 
   // 起動直後は AuthGate が router.replace でこの画面を表示するため戻り先が無い。
   // その場合に戻るボタンを出すと押しても何も起きないので、戻り先がある時
-  // （ログイン方法画面から push で来た時）だけ表示する。
+  // （paywall などから push で来た時）だけ表示する。
   const canGoBack = router.canGoBack();
 
   return (
@@ -74,13 +91,12 @@ export default function GetStartedScreen() {
       >
         <View style={styles.titleContainer}>
           <Image source={require("@/assets/icon.png")} style={styles.appIcon} />
-          <Text style={styles.title}>{t("auth.getStarted.title")}</Text>
-          <Text style={styles.subtitle}>{t("auth.getStarted.subtitle")}</Text>
+          <Text style={styles.title}>{t("auth.entry.title")}</Text>
         </View>
 
         <View style={styles.crossAppNotice}>
           <Feather name="info" size={16} color={colors.primary} />
-          <Text style={styles.crossAppNoticeText}>{t("auth.getStarted.crossAppNotice")}</Text>
+          <Text style={styles.crossAppNoticeText}>{t("auth.entry.crossAppNotice")}</Text>
         </View>
 
         {displayError && (
@@ -91,54 +107,49 @@ export default function GetStartedScreen() {
 
         <View style={styles.buttonGroup}>
           {isAppleAvailable && (
-            <AppleLoginButton
-              onPress={handleAppleSignup}
-              loading={appleLoading}
-              disabled={isLoading}
-              label={t("auth.getStarted.withApple")}
-            />
+            <View>
+              <AppleLoginButton
+                onPress={handleAppleLogin}
+                loading={appleLoading}
+                disabled={isLoading}
+                label={t("auth.entry.withApple")}
+                accessibilityLabel={a11yLabel("apple", t("auth.entry.withApple"))}
+              />
+              {lastLoginMethod === "apple" && <LastUsedBadge testID="login-last-used-apple" />}
+            </View>
           )}
 
-          <GoogleLoginButton
-            onPress={handleGoogleSignup}
-            loading={googleLoading}
-            disabled={isLoading}
-            label={t("auth.getStarted.withGoogle")}
-          />
+          <View>
+            <GoogleLoginButton
+              onPress={handleGoogleLogin}
+              loading={googleLoading}
+              disabled={isLoading}
+              label={t("auth.entry.withGoogle")}
+              accessibilityLabel={a11yLabel("google", t("auth.entry.withGoogle"))}
+            />
+            {lastLoginMethod === "google" && <LastUsedBadge testID="login-last-used-google" />}
+          </View>
 
-          <Pressable
-            style={({ pressed }) => [
-              styles.emailButton,
-              isLoading && styles.buttonDisabled,
-              pressed && !isLoading && styles.emailButtonPressed,
-            ]}
-            onPress={() => router.push("/(auth)/email-signup")}
-            disabled={isLoading}
-            accessibilityRole="button"
-            accessibilityLabel={t("auth.getStarted.withEmail")}
-          >
-            {isLoading ? (
-              <ActivityIndicator color={colors.textSecondary} size="small" />
-            ) : (
+          <View>
+            <Pressable
+              testID="get-started-email-button"
+              style={({ pressed }) => [
+                styles.emailButton,
+                isLoading && styles.buttonDisabled,
+                pressed && !isLoading && styles.emailButtonPressed,
+              ]}
+              onPress={() => router.push("/(auth)/email")}
+              disabled={isLoading}
+              accessibilityRole="button"
+              accessibilityLabel={a11yLabel("email", t("auth.entry.withEmail"))}
+            >
               <View style={styles.emailButtonContent}>
                 <Feather name="mail" size={20} color={colors.textSecondary} />
-                <Text style={styles.emailButtonText}>{t("auth.getStarted.withEmail")}</Text>
+                <Text style={styles.emailButtonText}>{t("auth.entry.withEmail")}</Text>
               </View>
-            )}
-          </Pressable>
-        </View>
-
-        <View style={styles.loginRow}>
-          <Text style={styles.loginRowText}>{t("auth.getStarted.haveAccount")}</Text>
-          <Pressable
-            testID="get-started-login-link"
-            onPress={() => router.push("/(auth)/login-method")}
-            disabled={isLoading}
-            accessibilityRole="link"
-            accessibilityLabel={t("auth.getStarted.loginLink")}
-          >
-            <Text style={styles.loginLink}>{t("auth.getStarted.loginLink")}</Text>
-          </Pressable>
+            </Pressable>
+            {lastLoginMethod === "email" && <LastUsedBadge testID="login-last-used-email" />}
+          </View>
         </View>
       </ScrollView>
 
@@ -203,10 +214,6 @@ const styles = StyleSheet.create({
     color: colors.text,
     marginBottom: spacing.sm,
   },
-  subtitle: {
-    fontSize: fontSize.base,
-    color: colors.muted,
-  },
   crossAppNotice: {
     flexDirection: "row",
     alignItems: "flex-start",
@@ -268,23 +275,6 @@ const styles = StyleSheet.create({
     fontSize: fontSize.lg,
     fontWeight: "500",
     color: colors.textSecondary,
-  },
-  loginRow: {
-    flexDirection: "row",
-    alignItems: "center",
-    justifyContent: "center",
-    flexWrap: "wrap",
-    gap: spacing.xs,
-    marginTop: spacing.lg,
-  },
-  loginRowText: {
-    color: colors.muted,
-    fontSize: fontSize.sm,
-  },
-  loginLink: {
-    color: colors.primary,
-    fontSize: fontSize.sm,
-    fontWeight: "600",
   },
   legalContainer: {
     paddingHorizontal: spacing.xxl,

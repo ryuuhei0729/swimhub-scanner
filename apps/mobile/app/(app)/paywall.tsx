@@ -94,7 +94,7 @@ export default function PaywallScreen() {
   const handlePurchase = async () => {
     // 未ログインでの防御的ガード
     if (!isAuthenticated) {
-      router.push("/(auth)/login-method");
+      router.push("/(auth)/get-started");
       return;
     }
 
@@ -123,7 +123,7 @@ export default function PaywallScreen() {
   // リストア処理
   const handleRestore = async () => {
     if (!isAuthenticated) {
-      router.push("/(auth)/login-method");
+      router.push("/(auth)/get-started");
       return;
     }
     setRestoring(true);
