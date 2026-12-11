@@ -4,6 +4,7 @@ import {
   fastestTime,
   formatCircleTime,
   formatTime,
+  parseCircleInput,
   rawStringToSeconds,
   slowestTime,
 } from "../time-conversion";
@@ -161,5 +162,29 @@ describe("formatCircleTime", () => {
 
   it("formats zero", () => {
     expect(formatCircleTime(0)).toBe('0"');
+  });
+});
+
+describe("parseCircleInput", () => {
+  it.each([
+    ["90", 90],
+    ["45", 45],
+    [" 45 ", 45],
+    ['45"', 45],
+    ["1:30", 90],
+    ["1'30\"", 90],
+    ["2:05", 125],
+    ["60:00", 3600],
+  ])("%s を %d 秒として読む", (input, expected) => {
+    expect(parseCircleInput(input)).toBe(expected);
+  });
+
+  it.each(["", "abc", "1:60", "1:5", "0", "0:00", "-30", "1.5", "1:2:3"])("%s は読めない (null)", (input) => {
+    expect(parseCircleInput(input)).toBeNull();
+  });
+
+  it("formatCircleTime の出力をそのまま読み戻せる", () => {
+    expect(parseCircleInput(formatCircleTime(130))).toBe(130);
+    expect(parseCircleInput(formatCircleTime(45))).toBe(45);
   });
 });

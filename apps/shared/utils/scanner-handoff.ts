@@ -32,6 +32,14 @@ const MAX_CIRCLE_SECONDS = 3600;
 const MAX_TIME_SECONDS_EXCLUSIVE = 36000;
 const MAX_MENU_BYTES = 4096;
 const MAX_SWIMMERS_BYTES = 262144;
+
+/** SwimHub が受け取れるメニューの範囲。結果画面の編集ダイアログも同じ範囲で入力を受ける */
+export const MENU_LIMITS = {
+  distance: { min: 1, max: 4000 },
+  repCount: { min: 1, max: 50 },
+  setCount: { min: 1, max: 20 },
+  circle: { min: 1, max: MAX_CIRCLE_SECONDS },
+} as const;
 const STROKES: readonly SwimStroke[] = ["Fr", "Br", "Ba", "Fly", "IM"];
 
 const fail = (code: ScannerHandoffBuildError["code"]): ScannerHandoffBuildResult => ({
@@ -57,9 +65,9 @@ export function buildScannerHandoffPayload(
   swimmers: SwimmerResult[],
 ): ScannerHandoffBuildResult {
   if (
-    !isIntInRange(menu.distance, 1, 4000) ||
-    !isIntInRange(menu.repCount, 1, 50) ||
-    !isIntInRange(menu.setCount, 1, 20)
+    !isIntInRange(menu.distance, MENU_LIMITS.distance.min, MENU_LIMITS.distance.max) ||
+    !isIntInRange(menu.repCount, MENU_LIMITS.repCount.min, MENU_LIMITS.repCount.max) ||
+    !isIntInRange(menu.setCount, MENU_LIMITS.setCount.min, MENU_LIMITS.setCount.max)
   ) {
     return fail("menu");
   }
