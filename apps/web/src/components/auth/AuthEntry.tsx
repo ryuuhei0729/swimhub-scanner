@@ -84,7 +84,7 @@ export function AuthEntry() {
           height={180}
           className="mx-auto mb-3"
         />
-        <h1 className="text-xl sm:text-2xl md:text-3xl font-extrabold text-gray-900 mb-2">
+        <h1 className="text-xl sm:text-2xl md:text-3xl font-bold text-gray-900 mb-2 font-(family-name:--font-chakra-petch)">
           {t("auth.entry.title")}
         </h1>
         <p className="text-xs sm:text-sm text-gray-600">{t("auth.entry.crossAppNotice")}</p>
