@@ -210,7 +210,8 @@ const styles = StyleSheet.create({
   },
   title: {
     fontSize: fontSize["4xl"],
-    fontWeight: "bold",
+    // ログイン後のヘッダーと同じブランドのフォント (_layout で読み込む)
+    fontFamily: "ChakraPetch_700Bold",
     color: colors.text,
     marginBottom: spacing.sm,
   },
