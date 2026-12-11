@@ -84,7 +84,7 @@ const de: TranslationShape = {
     deleteAccountWarning: "Alle Daten werden dauerhaft gelöscht",
     deleteAccountFailed: "Konto konnte nicht gelöscht werden. Bitte versuchen Sie es erneut.",
     entry: {
-      title: "Willkommen bei SwimHub Scanner",
+      title: "SwimHub Scanner",
       withApple: "Mit Apple fortfahren",
       withGoogle: "Mit Google fortfahren",
       withEmail: "Mit E-Mail fortfahren",

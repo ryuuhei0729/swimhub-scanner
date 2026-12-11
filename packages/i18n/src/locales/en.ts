@@ -83,7 +83,7 @@ const en: TranslationShape = {
     deleteAccountWarning: "All data will be permanently deleted",
     deleteAccountFailed: "Failed to delete account. Please try again.",
     entry: {
-      title: "Welcome to SwimHub Scanner",
+      title: "SwimHub Scanner",
       withApple: "Continue with Apple",
       withGoogle: "Continue with Google",
       withEmail: "Continue with email",

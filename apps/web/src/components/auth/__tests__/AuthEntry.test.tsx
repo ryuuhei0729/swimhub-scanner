@@ -21,7 +21,7 @@ import {
 } from "./authHarness";
 import { AuthEntry } from "../AuthEntry";
 
-const TITLE = "SwimHub Scannerへようこそ";
+const TITLE = "SwimHub Scanner"; // 入口のタイトルはアプリ名だけ (2026-12-11 に「へようこそ」を外した)
 const CROSS_APP = "1つのアカウントで、SwimHub・Scanner・Timer すべてのアプリをご利用いただけます";
 const LABEL = { apple: "Appleで続ける", google: "Googleで続ける", email: "メールアドレスで続ける" } as const;
 const LAST_USED = "直近で利用";
@@ -42,10 +42,11 @@ const googleButton = () => screen.getByTestId("google-signin-button");
 const emailButton = () => screen.getByTestId("email-continue-button");
 
 describe("入口の表示 (成功条件 1・2・9)", () => {
-  it("タイトルは「SwimHub Scannerへようこそ」だけで、common.appName と同じ正式名を使う", async () => {
+  it("タイトルはアプリ名「SwimHub Scanner」(common.appName と同じ正式名) だけで、「へようこそ」は付けない", async () => {
     await openAt("/ja/login", <AuthEntry />);
     expect(screen.getByRole("heading", { name: TITLE })).toBeInTheDocument();
-    expect(TITLE).toBe(`${ja.common.appName}へようこそ`);
+    expect(TITLE).toBe(ja.common.appName);
+    expect(screen.queryByText(/へようこそ/)).toBeNull();
   });
 
   it("「アカウント作成」「ログイン」の題・サブタイトル・行き来のリンクが無い", async () => {
@@ -90,9 +91,9 @@ describe("入口の表示 (成功条件 1・2・9)", () => {
 
   it("en で開くと英語の文言になる (ja の文字列が漏れない)", async () => {
     await openAt("/en/login", <AuthEntry />, "en");
-    // タイトルは en でも正式名を含む
-    expect(screen.getByRole("heading")).toHaveTextContent("SwimHub Scanner");
-    expect(screen.queryByText(TITLE)).toBeNull();
+    // タイトルはアプリ名 (ブランド名) なので en でも同じ
+    expect(screen.getByRole("heading")).toHaveTextContent(TITLE);
+    expect(screen.queryByText(CROSS_APP)).toBeNull();
     expect(screen.queryByText(LABEL.email)).toBeNull();
     // キー名がそのまま出ていない
     expect(document.body.textContent).not.toMatch(/auth\.entry\./);

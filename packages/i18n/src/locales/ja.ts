@@ -80,7 +80,7 @@ const ja = {
     deleteAccountWarning: "すべてのデータが完全に削除されます",
     deleteAccountFailed: "アカウントの削除に失敗しました。再度お試しください。",
     entry: {
-      title: "SwimHub Scannerへようこそ",
+      title: "SwimHub Scanner",
       withApple: "Appleで続ける",
       withGoogle: "Googleで続ける",
       withEmail: "メールアドレスで続ける",

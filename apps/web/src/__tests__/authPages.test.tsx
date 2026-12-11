@@ -81,9 +81,9 @@ describe("ページが部品を描く", () => {
     await openAt(url, element as ReactElement);
   }
 
-  it("/ja/login は入口 (「SwimHub Scannerへようこそ」と3つのボタン)", async () => {
+  it("/ja/login は入口 (タイトル「SwimHub Scanner」と3つのボタン)", async () => {
     await renderPage("login", "/ja/login");
-    expect(await screen.findByRole("heading", { name: "SwimHub Scannerへようこそ" })).toBeInTheDocument();
+    expect(await screen.findByRole("heading", { name: "SwimHub Scanner" })).toBeInTheDocument();
     expect(screen.getByTestId("apple-signin-button")).toBeInTheDocument();
     expect(screen.getByTestId("google-signin-button")).toBeInTheDocument();
     expect(screen.getByTestId("email-continue-button")).toBeInTheDocument();

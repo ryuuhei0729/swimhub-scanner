@@ -80,7 +80,7 @@ const zh: TranslationShape = {
     deleteAccountWarning: "所有数据将被永久删除",
     deleteAccountFailed: "删除账户失败，请重试。",
     entry: {
-      title: "欢迎使用 SwimHub Scanner",
+      title: "SwimHub Scanner",
       withApple: "使用 Apple 继续",
       withGoogle: "使用 Google 继续",
       withEmail: "使用邮箱继续",
