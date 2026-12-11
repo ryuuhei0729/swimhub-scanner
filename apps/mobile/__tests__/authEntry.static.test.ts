@@ -133,7 +133,7 @@ const flat = Object.fromEntries(
 
 /** Contract 2-1・2-2 の文言 (ja) */
 const NEW_KEYS_JA: Record<string, string> = {
-  "auth.entry.title": "SwimHub Scannerへようこそ",
+  "auth.entry.title": "SwimHub Scanner", // 入口のタイトルはアプリ名だけ (2026-12-11 に「へようこそ」を外した)
   "auth.entry.withApple": "Appleで続ける",
   "auth.entry.withGoogle": "Googleで続ける",
   "auth.entry.withEmail": "メールアドレスで続ける",
@@ -200,9 +200,9 @@ describe("新しいキー (Contract 4)", () => {
     expect(problems).toEqual([]);
   });
 
-  it.each(LOCALES)("%s の auth.entry.title は正式名 (common.appName) を含み、変数を使わない", (locale) => {
+  it.each(LOCALES)("%s の auth.entry.title は正式名 (common.appName) そのもので、変数を使わない", (locale) => {
     const title = flat[locale]["auth.entry.title"] ?? "";
-    expect(title).toContain(flat[locale]["common.appName"]!);
+    expect(title).toBe(flat[locale]["common.appName"]);
     expect(title).not.toMatch(/\{\{|\{[a-zA-Z]/);
     expect(title).not.toMatch(/SH Scanner/);
   });

@@ -82,7 +82,7 @@ const ko: TranslationShape = {
     deleteAccountWarning: "모든 데이터가 영구적으로 삭제됩니다",
     deleteAccountFailed: "계정 삭제에 실패했습니다. 다시 시도해 주세요.",
     entry: {
-      title: "SwimHub Scanner에 오신 것을 환영합니다",
+      title: "SwimHub Scanner",
       withApple: "Apple로 계속하기",
       withGoogle: "Google로 계속하기",
       withEmail: "이메일로 계속하기",

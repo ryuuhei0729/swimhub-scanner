@@ -98,7 +98,7 @@ const ja = i18nResources.ja.translation;
 const i18n = i18next.createInstance();
 void i18n.init({ ...getI18nOptions("ja"), initAsync: false });
 
-const ENTRY_TITLE = "SwimHub Scannerへようこそ";
+const ENTRY_TITLE = "SwimHub Scanner"; // 入口のタイトルはアプリ名だけ (2026-12-11 に「へようこそ」を外した)
 const CROSS_APP = "1つのアカウントで、SwimHub・Scanner・Timer すべてのアプリをご利用いただけます";
 const LABEL = { apple: "Appleで続ける", google: "Googleで続ける", email: "メールアドレスで続ける" } as const;
 const LAST_USED = "直近で利用";
@@ -171,10 +171,11 @@ function continueButtonLabels(): string[] {
 }
 
 describe("入口: 表示 (成功条件 1・2・9)", () => {
-  it("タイトルは「SwimHub Scannerへようこそ」で、common.appName と同じ正式名", async () => {
+  it("タイトルはアプリ名「SwimHub Scanner」(common.appName と同じ正式名) だけで、「へようこそ」は付けない", async () => {
     await renderScreen(<GetStartedScreen />);
     expect(screen.getByText(ENTRY_TITLE)).toBeTruthy();
-    expect(ENTRY_TITLE).toBe(`${ja.common.appName}へようこそ`);
+    expect(ENTRY_TITLE).toBe(ja.common.appName);
+    expect(screen.queryByText(/へようこそ/)).toBeNull();
   });
 
   it("「アカウント作成」「ログイン」の題・サブタイトル・行き来のリンクが無い", async () => {
