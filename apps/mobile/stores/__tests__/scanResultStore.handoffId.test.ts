@@ -63,6 +63,7 @@ describe("scanResultStore の handoffId", () => {
   });
 
   it.each([
+    ["updateMenu", () => store().updateMenu({ distance: 100 })],
     ["updateSwimmerName", () => store().updateSwimmerName(1, "C")],
     ["updateSwimmerStyle", () => store().updateSwimmerStyle(1, "IM")],
     ["updateTime", () => store().updateTime(1, 0, 29.9)],
@@ -80,6 +81,7 @@ describe("scanResultStore の handoffId", () => {
   // §7.1 R1: 値を変えずに編集を終えただけ (名前のセルを開いて閉じた、同じタイムを入れ直した、同じ種目を選び直した) なら
   // ID を作り直さない。作り直すと、同じ結果の再送が別の受け渡しになり、本体で二重に取り込める
   it.each([
+    ["updateMenu (同じ値)", () => store().updateMenu({ distance: 50, repCount: 2, setCount: 1, circle: null })],
     ["updateSwimmerName (同じ名前)", () => store().updateSwimmerName(1, "A")],
     ["updateSwimmerStyle (同じ種目)", () => store().updateSwimmerStyle(2, "Br")],
     ["updateTime (同じタイム)", () => store().updateTime(1, 0, 30.1)],
@@ -105,6 +107,52 @@ describe("scanResultStore の handoffId", () => {
   it("reset で null に戻る", () => {
     store().setResult(result());
     store().reset();
+    expect(store().handoffId).toBeNull();
+  });
+});
+
+describe("scanResultStore の updateMenu", () => {
+  it("渡した項目だけを書き換える", () => {
+    store().setResult(result());
+    store().updateMenu({ distance: 100, circle: 90 });
+    expect(store().menu).toEqual({ distance: 100, repCount: 2, setCount: 1, circle: 90, description: "" });
+  });
+
+  it("本数・セット数を増やすと、足りない枠を null で埋める", () => {
+    store().setResult(result());
+    store().updateMenu({ setCount: 2 });
+    expect(store().swimmers.map((s) => s.times)).toEqual([
+      [30.1, 30.2, null, null],
+      [35.1, null, null, null],
+    ]);
+  });
+
+  it("減らしたとき、余った枠は全員が空の分だけ削る (入力済みのタイムは残す)", () => {
+    store().setResult(result());
+    store().updateMenu({ repCount: 4 });
+    store().updateTime(2, 2, 36.0);
+    store().updateMenu({ repCount: 1 });
+    // 3本目に B のタイムがあるので 3 枠までは残り、全員が空の 4 枠目だけ消える
+    expect(store().swimmers.map((s) => s.times)).toEqual([
+      [30.1, 30.2, null],
+      [35.1, null, 36.0],
+    ]);
+  });
+
+  // タイムは読み取り順の1列のまま持ち、セットの区切りは本数から数え直す。
+  // 本数の読み違いを直す操作なので、セットごとに枠を足したり詰めたりはしない
+  it("セット数が2以上で本数を変えても、タイムの並び順は変えない", () => {
+    store().setResult({
+      menu: { distance: 50, repCount: 2, setCount: 2, circle: null, description: "" },
+      swimmers: [{ no: 1, name: "A", style: "Fr", times: [30.1, 30.2, 30.3, 30.4] }],
+    });
+    store().updateMenu({ repCount: 3 });
+    expect(store().swimmers[0]?.times).toEqual([30.1, 30.2, 30.3, 30.4, null, null]);
+  });
+
+  it("結果が無いときは何もしない", () => {
+    store().updateMenu({ distance: 100 });
+    expect(store().menu).toBeNull();
     expect(store().handoffId).toBeNull();
   });
 });

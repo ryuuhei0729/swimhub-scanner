@@ -13,6 +13,8 @@ interface ScanResultStore {
   /** SwimHub への受け渡し ID。結果を編集・作り直すたびに変わり、それまでは同じ ID で再送する */
   handoffId: string | null;
   setResult: (response: ScanTimesheetResponse) => void;
+  /** 距離・本数・セット数・サークルの手直し。本数・セット数が変わったらタイムの枠数も合わせる */
+  updateMenu: (patch: Partial<Pick<MenuInfo, "distance" | "repCount" | "setCount" | "circle">>) => void;
   updateSwimmerName: (no: number, name: string) => void;
   updateSwimmerStyle: (no: number, style: SwimStroke) => void;
   updateTime: (no: number, index: number, time: number | null) => void;
@@ -31,6 +33,35 @@ export const useScanResultStore = create<ScanResultStore>((set) => ({
       menu: response.menu,
       swimmers: response.swimmers,
       handoffId: randomUUID(),
+    }),
+
+  updateMenu: (patch) =>
+    set((state) => {
+      if (!state.menu) return state;
+      const menu = { ...state.menu, ...patch };
+      const unchanged =
+        menu.distance === state.menu.distance &&
+        menu.repCount === state.menu.repCount &&
+        menu.setCount === state.menu.setCount &&
+        menu.circle === state.menu.circle;
+      if (unchanged) return state;
+
+      // 枠数は 本数×セット数 に合わせる。足りない分は未読み取り (null) で埋め、
+      // 余る分は全員が空のときだけ削る (入力済みのタイムは消さない)
+      const slots = menu.repCount * menu.setCount;
+      let lastFilled = 0;
+      for (const s of state.swimmers) {
+        s.times.forEach((time, i) => {
+          if (time !== null && time !== undefined && i + 1 > lastFilled) lastFilled = i + 1;
+        });
+      }
+      const length = Math.max(slots, lastFilled);
+      const swimmers = state.swimmers.map((s) =>
+        s.times.length === length
+          ? s
+          : { ...s, times: Array.from({ length }, (_, i) => s.times[i] ?? null) },
+      );
+      return { menu, swimmers, handoffId: randomUUID() };
     }),
 
   // 値が変わらない更新 (セルを開いて閉じただけなど) は state をそのまま返し、ID も作り直さない

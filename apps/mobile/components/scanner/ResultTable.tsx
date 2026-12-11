@@ -26,6 +26,12 @@ import { colors, spacing, radius, fontSize } from "@/theme";
 
 const STROKES: SwimStroke[] = ["Fr", "Br", "Ba", "Fly", "IM"];
 
+const STAT_COLUMNS = [
+  { key: "avg", labelKey: "result.average" },
+  { key: "fast", labelKey: "result.fastest" },
+  { key: "slow", labelKey: "result.slowest" },
+] as const;
+
 interface EditingCell {
   swimmerNo: number;
   field: "name" | "time";
@@ -59,8 +65,19 @@ export const ResultTable: React.FC = () => {
   if (swimmers.length === 0) return null;
 
   const maxTimes = Math.max(...swimmers.map((s) => s.times.length));
-  const repCount = menu?.repCount ?? maxTimes;
+  // 0 だとセットの区切りを計算できないので 1 以上にする
+  const repCount = Math.max(1, menu?.repCount ?? maxTimes);
   const setCount = menu?.setCount ?? 1;
+  const showSetHeader = setCount > 1;
+  const groupCount = Math.ceil(maxTimes / repCount);
+  const stats = swimmers.map((swimmer) => {
+    const validTimes = swimmer.times.filter((time): time is number => time !== null);
+    return {
+      avg: averageTime(validTimes),
+      fast: fastestTime(validTimes),
+      slow: slowestTime(validTimes),
+    };
+  });
 
   const handleStartEdit = (cell: EditingCell, currentValue: string) => {
     setEditingCell(cell);
@@ -141,7 +158,7 @@ export const ResultTable: React.FC = () => {
         {/* Fixed left columns (名前) */}
         <View style={styles.fixedLeft}>
           {/* Set header spacer (match right side set header row) */}
-          {setCount > 1 && <View style={styles.fixedHeaderCell} />}
+          {showSetHeader && <View style={styles.fixedHeaderCell} />}
           {/* Header */}
           <View style={styles.fixedHeaderCell}>
             <Text style={styles.headerText}>{t("result.name")}</Text>
@@ -188,148 +205,135 @@ export const ResultTable: React.FC = () => {
           showsHorizontalScrollIndicator={true}
           style={styles.scrollArea}
         >
-          <View>
-            {/* Set header row */}
-            {setCount > 1 && (
-              <View style={styles.scrollHeaderRow}>
-                <View style={styles.styleCol} />
-                {Array.from({ length: setCount }, (_, s) => (
-                  <View
-                    key={s}
-                    style={[
-                      {
-                        width: repCount * 36,
-                        flexDirection: "row",
-                        justifyContent: "center",
-                        alignItems: "center",
-                      },
-                      s > 0 && styles.setBorder,
-                    ]}
-                  >
-                    <Text style={styles.setHeaderText}>{s + 1}{t("result.set")}</Text>
-                  </View>
-                ))}
-                <View style={styles.statCol} />
-                <View style={styles.statCol} />
-                <View style={styles.statCol} />
+          <View style={styles.columns}>
+            {/* 種目 */}
+            <View>
+              {showSetHeader && <View style={styles.headerCell} />}
+              <View style={[styles.headerCell, styles.styleCell]}>
+                <Text style={styles.headerText} numberOfLines={1}>
+                  {t("result.style")}
+                </Text>
               </View>
-            )}
-            {/* Column header */}
-            <View style={styles.scrollHeaderRow}>
-              <View style={styles.styleCol}>
-                <Text style={styles.headerText}>{t("result.style")}</Text>
-              </View>
-              {Array.from({ length: maxTimes }, (_, i) => {
-                const isSetStart = i > 0 && i % repCount === 0;
-                return (
-                  <View key={i} style={[styles.timeCol, isSetStart && styles.setBorder]}>
-                    <Text style={styles.headerText}>{(i % repCount) + 1}{t("result.repShort")}</Text>
-                  </View>
-                );
-              })}
-              <View style={[styles.statCol, styles.avgCol]}>
-                <Text style={styles.headerText}>{t("result.average")}</Text>
-              </View>
-              <View style={styles.statCol}>
-                <Text style={styles.headerText}>{t("result.fastest")}</Text>
-              </View>
-              <View style={styles.statCol}>
-                <Text style={styles.headerText}>{t("result.slowest")}</Text>
-              </View>
+              {swimmers.map((swimmer) => (
+                <TouchableOpacity
+                  key={swimmer.no}
+                  style={[styles.dataCell, styles.styleCell]}
+                  onPress={() => showStylePicker(swimmer.no, swimmer.style)}
+                >
+                  <Text style={styles.styleText} numberOfLines={1}>
+                    {swimmer.style}
+                    <Text style={styles.styleChevron}> ▼</Text>
+                  </Text>
+                </TouchableOpacity>
+              ))}
             </View>
 
-            {/* Data rows */}
-            {swimmers.map((swimmer) => {
-              const validTimes = swimmer.times.filter((t): t is number => t !== null);
-              const avg = averageTime(validTimes);
-              const fast = fastestTime(validTimes);
-              const slow = slowestTime(validTimes);
-
-              return (
-                <View key={swimmer.no} style={styles.scrollDataRow}>
-                  {/* 種目 */}
-                  <TouchableOpacity
-                    style={styles.styleCol}
-                    onPress={() => showStylePicker(swimmer.no, swimmer.style)}
-                  >
-                    <Text style={styles.styleText}>
-                      {swimmer.style}
-                      <Text style={styles.styleChevron}> ▼</Text>
+            {/* タイム (セットごとにまとめ、列の幅は中身で決まる) */}
+            {Array.from({ length: groupCount }, (_, g) => (
+              <View key={g} style={g > 0 && styles.setBorder}>
+                {showSetHeader && (
+                  <View style={[styles.headerCell, styles.timeCell]}>
+                    <Text style={styles.setHeaderText} numberOfLines={1}>
+                      {g + 1}
+                      {t("result.set")}
                     </Text>
-                  </TouchableOpacity>
-
-                  {/* タイム */}
-                  {swimmer.times.map((time, i) => {
-                    const isFastest = time !== null && time === fast;
-                    const isSlowest = time !== null && time === slow;
-                    const isNull = time === null;
-                    const isSetStart = i > 0 && i % repCount === 0;
-
-                    if (isEditing(swimmer.no, "time", i)) {
-                      return (
-                        <TextInput
-                          key={i}
-                          style={[
-                            styles.timeCol,
-                            styles.timeEditInput,
-                            isSetStart && styles.setBorder,
-                          ]}
-                          value={editValue}
-                          onChangeText={setEditValue}
-                          onBlur={handleEndEdit}
-                          onSubmitEditing={handleEndEdit}
-                          keyboardType="decimal-pad"
-                          autoFocus
-                        />
-                      );
-                    }
-
+                  </View>
+                )}
+                <View style={styles.columns}>
+                  {Array.from({ length: Math.min(repCount, maxTimes - g * repCount) }, (_, r) => {
+                    const i = g * repCount + r;
                     return (
-                      <TouchableOpacity
-                        key={i}
-                        style={[
-                          styles.timeCol,
-                          isNull && styles.nullCell,
-                          isSetStart && styles.setBorder,
-                        ]}
-                        onPress={() =>
-                          handleStartEdit(
-                            { swimmerNo: swimmer.no, field: "time", timeIndex: i },
-                            time !== null ? formatTime(time) : "",
-                          )
-                        }
-                      >
-                        <Text
-                          style={[
-                            styles.cellText,
-                            isFastest && styles.fastestText,
-                            isSlowest && styles.slowestText,
-                            isNull && styles.nullText,
-                          ]}
-                        >
-                          {time !== null ? formatTime(time) : "—"}
-                        </Text>
-                      </TouchableOpacity>
+                      <View key={i} style={styles.timeCol}>
+                        <View style={[styles.headerCell, styles.timeCell]}>
+                          <Text style={styles.headerText} numberOfLines={1}>
+                            {r + 1}
+                            {t("result.repShort")}
+                          </Text>
+                        </View>
+                        {swimmers.map((swimmer, row) => {
+                          const time = swimmer.times[i] ?? null;
+                          const isNull = time === null;
+
+                          if (isEditing(swimmer.no, "time", i)) {
+                            return (
+                              <View key={swimmer.no} style={styles.dataCell}>
+                                <TextInput
+                                  style={styles.timeEditInput}
+                                  value={editValue}
+                                  onChangeText={setEditValue}
+                                  onBlur={handleEndEdit}
+                                  onSubmitEditing={handleEndEdit}
+                                  keyboardType="decimal-pad"
+                                  autoFocus
+                                />
+                              </View>
+                            );
+                          }
+
+                          return (
+                            <TouchableOpacity
+                              key={swimmer.no}
+                              style={[styles.dataCell, styles.timeCell, isNull && styles.nullCell]}
+                              onPress={() =>
+                                handleStartEdit(
+                                  { swimmerNo: swimmer.no, field: "time", timeIndex: i },
+                                  time !== null ? formatTime(time) : "",
+                                )
+                              }
+                            >
+                              <Text
+                                style={[
+                                  styles.cellText,
+                                  !isNull && time === stats[row]?.fast && styles.fastestText,
+                                  !isNull && time === stats[row]?.slow && styles.slowestText,
+                                  isNull && styles.nullText,
+                                ]}
+                                numberOfLines={1}
+                              >
+                                {time !== null ? formatTime(time) : "—"}
+                              </Text>
+                            </TouchableOpacity>
+                          );
+                        })}
+                      </View>
                     );
                   })}
-
-                  {/* 統計 */}
-                  <View style={[styles.statCol, styles.avgCol]}>
-                    <Text style={[styles.cellText, styles.avgText]}>{avg !== null ? formatTime(avg) : "—"}</Text>
-                  </View>
-                  <View style={styles.statCol}>
-                    <Text style={[styles.cellText, styles.fastestText]}>
-                      {fast !== null ? formatTime(fast) : "—"}
-                    </Text>
-                  </View>
-                  <View style={styles.statCol}>
-                    <Text style={[styles.cellText, styles.slowestText]}>
-                      {slow !== null ? formatTime(slow) : "—"}
-                    </Text>
-                  </View>
                 </View>
-              );
-            })}
+              </View>
+            ))}
+
+            {/* 統計 */}
+            {STAT_COLUMNS.map(({ key, labelKey }) => (
+              <View key={key} style={styles.statCol}>
+                {showSetHeader && <View style={styles.headerCell} />}
+                <View style={[styles.headerCell, styles.statCell, key === "avg" && styles.avgCol]}>
+                  <Text style={styles.headerText} numberOfLines={1}>
+                    {t(labelKey)}
+                  </Text>
+                </View>
+                {stats.map((stat, row) => {
+                  const value = stat[key];
+                  return (
+                    <View
+                      key={swimmers[row]?.no ?? row}
+                      style={[styles.dataCell, styles.statCell, key === "avg" && styles.avgCol]}
+                    >
+                      <Text
+                        style={[
+                          styles.cellText,
+                          key === "avg" && styles.avgText,
+                          key === "fast" && styles.fastestText,
+                          key === "slow" && styles.slowestText,
+                        ]}
+                        numberOfLines={1}
+                      >
+                        {value !== null ? formatTime(value) : "—"}
+                      </Text>
+                    </View>
+                  );
+                })}
+              </View>
+            ))}
           </View>
         </ScrollView>
       </View>
@@ -377,6 +381,8 @@ export const ResultTable: React.FC = () => {
 
 const ROW_HEIGHT = 40;
 const FIXED_WIDTH = 80;
+// 隣のタイムとの間はこの2倍あく
+const TIME_CELL_PADDING = 4;
 
 const styles = StyleSheet.create({
   container: {
@@ -387,13 +393,14 @@ const styles = StyleSheet.create({
     fontWeight: "bold",
     color: colors.textSecondary,
     marginBottom: spacing.sm,
+    marginHorizontal: spacing.lg,
   },
+  // 表は画面の端から端まで使う (左右の余白・枠線・角丸なし)
   tableWrapper: {
     flexDirection: "row",
-    borderRadius: radius.md,
-    borderWidth: 1,
+    borderTopWidth: 1,
+    borderBottomWidth: 1,
     borderColor: colors.border,
-    overflow: "hidden",
   },
 
   // Fixed left
@@ -451,20 +458,23 @@ const styles = StyleSheet.create({
   scrollArea: {
     flex: 1,
   },
-  scrollHeaderRow: {
+  columns: {
     flexDirection: "row",
+  },
+  headerCell: {
     height: ROW_HEIGHT,
+    justifyContent: "center",
+    alignItems: "center",
     backgroundColor: colors.surfaceRaised,
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    alignItems: "center",
   },
-  scrollDataRow: {
-    flexDirection: "row",
+  dataCell: {
     height: ROW_HEIGHT,
+    justifyContent: "center",
+    alignItems: "center",
     borderBottomWidth: 1,
     borderBottomColor: colors.border,
-    alignItems: "center",
   },
   headerText: {
     fontSize: fontSize.sm,
@@ -478,12 +488,9 @@ const styles = StyleSheet.create({
     textAlign: "center",
   },
 
-  // Column widths
-  styleCol: {
-    width: 48,
-    justifyContent: "center",
-    alignItems: "center",
-    height: ROW_HEIGHT,
+  // 列の幅は中身 (いちばん長いセル) で決まる
+  styleCell: {
+    paddingHorizontal: spacing.sm,
   },
   styleText: {
     fontSize: 13,
@@ -495,25 +502,32 @@ const styles = StyleSheet.create({
     color: colors.mutedLight,
   },
   timeCol: {
-    width: 36,
-    justifyContent: "center",
-    alignItems: "center",
-    height: ROW_HEIGHT,
+    // 短いタイムや空欄でも押しやすい幅
+    minWidth: 40,
+    // セット見出しの方が広いときは、その幅を列で分け合う
+    flexGrow: 1,
+  },
+  timeCell: {
+    paddingHorizontal: TIME_CELL_PADDING,
   },
   statCol: {
-    width: 60,
-    justifyContent: "center",
-    alignItems: "center",
-    height: ROW_HEIGHT,
+    minWidth: 52,
+  },
+  statCell: {
+    paddingHorizontal: spacing.sm,
   },
   timeEditInput: {
+    alignSelf: "stretch",
+    // 編集中は列の幅を決めるセルが1つ減るので、"1:05.32" が入る幅を下限にする
+    minWidth: 60,
+    height: ROW_HEIGHT - 6,
     backgroundColor: colors.background,
     borderWidth: 1,
     borderColor: colors.primary,
     borderRadius: radius.xs,
     fontSize: 13,
     textAlign: "center",
-    padding: spacing.xs,
+    padding: 0,
     marginHorizontal: 2,
   },
 
@@ -561,6 +575,7 @@ const styles = StyleSheet.create({
     padding: 10,
     alignItems: "center",
     marginTop: spacing.sm,
+    marginHorizontal: spacing.lg,
     borderWidth: 1,
     borderColor: colors.borderLight,
     borderStyle: "dashed",
