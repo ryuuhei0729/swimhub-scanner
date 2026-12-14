@@ -37,9 +37,9 @@ import {
   validateImageMimeType,
   validateImageSize,
   estimateBase64Size,
-  formatCircleTime,
 } from "@swimhub-scanner/shared";
 import type { UserStatusResponse } from "@swimhub-scanner/shared";
+import { MenuInfoCard } from "@/components/scanner/MenuInfoCard";
 import { ResultTable } from "@/components/scanner/ResultTable";
 import { ExportSheet } from "@/components/scanner/ExportSheet";
 import { SendToSwimHub } from "@/components/scanner/SendToSwimHub";
@@ -452,38 +452,32 @@ export default function ScannerScreen() {
           keyboardShouldPersistTaps="handled"
           refreshControl={<RefreshControl refreshing={refreshing} onRefresh={handleRefresh} />}
         >
-          <View style={styles.menuInfo}>
-            <Text style={styles.menuTitle}>{t("scanner.menuInfo")}</Text>
-            <Text style={styles.menuDescription}>{menu.description}</Text>
-            <View style={styles.menuDetails}>
-              <Text style={styles.menuDetail}>{t("result.distance")}: {menu.distance}m</Text>
-              <Text style={styles.menuDetail}>{t("result.repCount")}: {menu.repCount}{t("result.repShort")}</Text>
-              <Text style={styles.menuDetail}>{t("result.setCount")}: {menu.setCount}{t("result.set")}</Text>
-              {menu.circle && (
-                <Text style={styles.menuDetail}>
-                  {t("result.circle")}: {formatCircleTime(menu.circle)}
-                </Text>
-              )}
-            </View>
+          <View style={styles.resultSection}>
+            <MenuInfoCard />
           </View>
 
           {swimmers.length > 0 ? (
             <>
+              {/* 表だけは画面の端から端まで使う */}
               <ResultTable />
-              <SendToSwimHub />
-              <ExportSheet />
+              <View style={styles.resultSection}>
+                <SendToSwimHub />
+                <ExportSheet />
+              </View>
             </>
           ) : (
-            <View style={styles.emptyResultContainer}>
+            <View style={[styles.resultSection, styles.emptyResultContainer]}>
               <Feather name="users" size={36} color={colors.mutedLight} />
               <Text style={styles.emptyResultTitle}>{t("scanner.noSwimmersTitle")}</Text>
               <Text style={styles.emptyResultMessage}>{t("scanner.noSwimmersMessage")}</Text>
             </View>
           )}
 
-          <TouchableOpacity style={styles.resetButton} onPress={handleReset}>
-            <Text style={styles.resetButtonText}>{t("scanner.newScanReset")}</Text>
-          </TouchableOpacity>
+          <View style={styles.resultSection}>
+            <TouchableOpacity style={styles.resetButton} onPress={handleReset}>
+              <Text style={styles.resetButtonText}>{t("scanner.newScanReset")}</Text>
+            </TouchableOpacity>
+          </View>
 
           <View style={{ height: spacing.xxl }} />
         </ScrollView>
@@ -1030,37 +1024,10 @@ const styles = StyleSheet.create({
   // Step 3: Result
   resultContainer: {
     flex: 1,
-    padding: spacing.lg,
+    paddingVertical: spacing.lg,
   },
-  menuInfo: {
-    backgroundColor: colors.background,
-    borderRadius: radius.lg,
-    padding: spacing.lg,
-    marginBottom: spacing.lg,
-  },
-  menuTitle: {
-    fontSize: fontSize.lg,
-    fontWeight: "bold",
-    color: colors.primaryDarkest,
-    marginBottom: spacing.xs,
-  },
-  menuDescription: {
-    fontSize: fontSize.md,
-    color: colors.textSecondary,
-    marginBottom: spacing.sm,
-  },
-  menuDetails: {
-    flexDirection: "row",
-    flexWrap: "wrap",
-    gap: spacing.sm,
-  },
-  menuDetail: {
-    fontSize: 13,
-    color: colors.muted,
-    backgroundColor: colors.primaryLight,
-    borderRadius: radius.xs,
-    paddingHorizontal: spacing.sm,
-    paddingVertical: 2,
+  resultSection: {
+    paddingHorizontal: spacing.lg,
   },
   // Result: empty state (全選手削除後)
   emptyResultContainer: {

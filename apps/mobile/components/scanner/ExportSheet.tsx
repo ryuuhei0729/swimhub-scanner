@@ -130,7 +130,7 @@ export const ExportSheet: React.FC = () => {
         [t("export.description"), menu.description],
         [t("export.distance"), `${menu.distance}m`],
         [t("export.repCount"), `${menu.repCount}${t("result.repShort")}`],
-        [t("export.setCount"), `${menu.setCount}${t("result.set")}`],
+        [t("export.setCount"), t("result.setCountUnit", { count: menu.setCount })],
         [t("export.circle"), menu.circle ? formatCircleTime(menu.circle) : "—"],
       ];
       const menuWs = XLSX.utils.aoa_to_sheet(menuData);
@@ -172,7 +172,7 @@ export const ExportSheet: React.FC = () => {
           <View style={styles.exportMenuRow}>
             <Text style={styles.exportMenuTag}>{menu.distance}m</Text>
             <Text style={styles.exportMenuTag}>{menu.repCount}{t("result.repShort")}</Text>
-            <Text style={styles.exportMenuTag}>{menu.setCount}{t("result.set")}</Text>
+            <Text style={styles.exportMenuTag}>{t("result.setCountUnit", { count: menu.setCount })}</Text>
             {circleLabel && <Text style={styles.exportMenuTag}>{circleLabel}</Text>}
           </View>
 
