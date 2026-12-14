@@ -1,4 +1,5 @@
 import React, { createContext, useContext, useEffect, useState, useCallback, useRef, useMemo } from "react";
+import { Alert, AppState } from "react-native";
 import type { CustomerInfo } from "react-native-purchases";
 import { supabase, clearMmkvCaches } from "@/lib/supabase";
 import {
@@ -11,6 +12,8 @@ import {
 import type { ScannerMobileAuthContextType, SubscriptionInfo } from "@swimhub-scanner/shared/types/auth";
 import { useAuthState } from "@swimhub-scanner/shared/hooks";
 import { saveLastLoginMethod } from "@/lib/lastLoginMethod";
+import { loadCachedIsGuardian, saveCachedIsGuardian } from "@/lib/guardianCache";
+import i18n from "@/lib/i18n";
 
 /** サブスクリプション情報付きの認証コンテキスト型 */
 export type AuthContextType = ScannerMobileAuthContextType & {
@@ -32,7 +35,21 @@ export type AuthContextType = ScannerMobileAuthContextType & {
    */
   pendingRecoveryCheck: boolean;
   setPendingRecoveryCheck: (pending: boolean) => void;
+  /**
+   * ログイン済みで、保護者かどうかの判定中、または保護者を締め出している最中に true。
+   * この間はアプリ本体 ((app)) を見せず、AuthGate は遷移を決めない。`loading` には含めない
+   * ((auth) の画面、特にパスワード再設定画面を、判定の間もアンマウントしないため)。
+   */
+  guardianCheckPending: boolean;
 };
+
+/**
+ * 保護者アカウント (F7) の判定結果。判定が終わるまでは該当ユーザーの分が無い (= 判定中)。
+ * - guardian: 保護者。アプリ自身の signOut で締め出す
+ * - normal: 保護者でないと確定 (RevenueCat にログインしてよい)
+ * - provisional: 通信できず保存も無いので仮に通している。フォアグラウンドに戻ったら判定し直す
+ */
+type GuardianResult = { userId: string; status: "guardian" | "normal" | "provisional" };
 
 const AuthContext = createContext<AuthContextType | undefined>(undefined);
 
@@ -42,6 +59,13 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
   const [transitioning, setTransitioning] = useState(false);
   const [pendingRecoveryCheck, setPendingRecoveryCheck] = useState(false);
   const prevUserRef = useRef<typeof user>(undefined);
+  const [guardian, setGuardian] = useState<GuardianResult | null>(null);
+  const userId = user?.id ?? null;
+  const guardianStatus = guardian && guardian.userId === userId ? guardian.status : null;
+  const userIdRef = useRef<string | null>(null);
+  const guardianRef = useRef<GuardianResult | null>(null);
+  // 締め出しの signOut を始めたユーザー (同じユーザーで Alert を重ねない)
+  const lockedOutUserIdRef = useRef<string | null>(null);
 
   // 認証状態の遷移を検知してローディング画面を表示する
   // （初回ロード完了後、user の有無が変わった場合にのみ発火）
@@ -175,17 +199,86 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     [user, reconcileSubscriptionWithRetry],
   );
 
-  // ユーザーログイン時: RevenueCat ログイン & サブスクリプション取得
-  useEffect(() => {
-    if (user) {
-      loginRevenueCat(user.id);
-      fetchSubscription(user.id).then((sub) => {
-        if (sub !== null) setSubscription(sub);
-      });
-    } else {
-      setSubscription(null);
+  // 保護者アカウントかどうかを判定する。RPC が成功すれば結果を保存して確定する。
+  // 通信で失敗したときは、保存があればそれ、無ければ仮に通す (provisional)。
+  const resolveIsGuardian = useCallback(async (id: string, isCurrent: () => boolean) => {
+    if (!supabase) return;
+    const cached = await loadCachedIsGuardian(id);
+    if (!isCurrent()) return;
+    // 保存があれば、RPC を待たずにそれで進める (保護者でない: 本体へ入れる、保護者: 締め出す)。
+    // RPC の結果は裏で反映する。保存が無いときだけ、RPC が返るまで待つ
+    if (cached !== null) {
+      setGuardian({ userId: id, status: cached ? "guardian" : "normal" });
     }
-  }, [user, fetchSubscription]);
+    try {
+      const { data, error } = await supabase.rpc("is_guardian_account");
+      if (!isCurrent()) return;
+      if (!error) {
+        const isGuardian = data === true;
+        void saveCachedIsGuardian(id, isGuardian);
+        setGuardian({ userId: id, status: isGuardian ? "guardian" : "normal" });
+        return;
+      }
+    } catch {
+      if (!isCurrent()) return;
+    }
+    setGuardian({
+      userId: id,
+      status: cached === null ? "provisional" : cached ? "guardian" : "normal",
+    });
+  }, []);
+
+  useEffect(() => {
+    userIdRef.current = userId;
+  }, [userId]);
+  useEffect(() => {
+    guardianRef.current = guardian;
+  }, [guardian]);
+
+  // ユーザーが変わったら保護者かどうかとサブスクリプション情報を取り直す
+  useEffect(() => {
+    if (!userId) {
+      lockedOutUserIdRef.current = null;
+      setGuardian(null);
+      setSubscription(null);
+      return undefined;
+    }
+    let isCurrent = true;
+    void resolveIsGuardian(userId, () => isCurrent);
+    return () => {
+      isCurrent = false;
+    };
+  }, [userId, resolveIsGuardian]);
+
+  // 保護者でないと確定するまで RevenueCat にログインしない (保護者アカウントは複数人で共有される)
+  useEffect(() => {
+    if (userId && guardianStatus === "normal") {
+      loginRevenueCat(userId);
+    }
+  }, [userId, guardianStatus]);
+
+  useEffect(() => {
+    if (!userId || (guardianStatus !== "normal" && guardianStatus !== "provisional")) return;
+    fetchSubscription(userId).then((sub) => {
+      if (sub !== null) setSubscription(sub);
+    });
+  }, [userId, guardianStatus, fetchSubscription]);
+
+  // 通信できずに確定できなかった判定 (provisional) と、締め出しの signOut が失敗した保護者は、
+  // フォアグラウンドに戻ったときに判定し直す
+  useEffect(() => {
+    const subscription = AppState.addEventListener("change", (next) => {
+      if (next !== "active") return;
+      const id = userIdRef.current;
+      const current = guardianRef.current;
+      if (!id || !current || current.userId !== id) return;
+      const needsRetry =
+        current.status === "provisional" ||
+        (current.status === "guardian" && lockedOutUserIdRef.current === null);
+      if (needsRetry) void resolveIsGuardian(id, () => userIdRef.current === id);
+    });
+    return () => subscription.remove();
+  }, [resolveIsGuardian]);
 
   // RevenueCat の顧客情報変更リスナー: 購入/更新/リストア時に一次ソースとして即時反映
   useEffect(() => {
@@ -282,10 +375,27 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     return { error: null };
   }, []);
 
+  // 保護者アカウントはアプリ自身の signOut (local) で締め出し、理由を Alert で出す。
+  // 入口 (get-started) への遷移は user が null になったときの AuthGate が行う
+  useEffect(() => {
+    if (!userId || guardian?.userId !== userId || guardian.status !== "guardian") return;
+    if (lockedOutUserIdRef.current === userId) return;
+    lockedOutUserIdRef.current = userId;
+    void (async () => {
+      const { error } = await signOut();
+      if (error) lockedOutUserIdRef.current = null;
+      Alert.alert(i18n.t("auth.guardianNotAllowed.title"), i18n.t("auth.guardianNotAllowed.description"));
+    })();
+  }, [userId, guardian, signOut]);
+
+  // 保護者かどうかの判定が終わるまで、また保護者を締め出すまでは、アプリ本体に入れない
+  const guardianCheckPending = !!user && (guardianStatus === null || guardianStatus === "guardian");
+
   const value: AuthContextType = useMemo(() => ({
     user,
     session,
     loading,
+    guardianCheckPending,
     isAuthenticated: !!user,
     subscription,
     transitioning,
@@ -296,7 +406,7 @@ export const AuthProvider: React.FC<{ children: React.ReactNode }> = ({ children
     signOut,
     refreshSubscription,
     applyCustomerInfo,
-  }), [user, session, loading, subscription, transitioning, pendingRecoveryCheck, signIn, signUp, signOut, refreshSubscription, applyCustomerInfo]);
+  }), [user, session, loading, guardianCheckPending, subscription, transitioning, pendingRecoveryCheck, signIn, signUp, signOut, refreshSubscription, applyCustomerInfo]);
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
 };

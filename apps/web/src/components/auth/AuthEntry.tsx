@@ -25,6 +25,7 @@ export function AuthEntry() {
     // 意味の通るメッセージに変換する。それ以外は一律 loginFailed を表示する
     if (rawError === "otp_expired") return t("auth.expiredOtp");
     if (rawError === "otp_disabled") return t("auth.invalidOtp");
+    if (rawError === "guardian_not_allowed") return t("auth.guardianNotAllowed.description");
     return t("auth.loginFailed");
   });
   const [loading, setLoading] = useState(false);

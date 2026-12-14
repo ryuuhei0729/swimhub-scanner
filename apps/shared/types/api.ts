@@ -65,7 +65,9 @@ export type ErrorCode =
   | "SWIMMER_LIMIT_EXCEEDED"
   | "PARSE_ERROR"
   | "IMAGE_ERROR"
-  | "API_ERROR";
+  | "API_ERROR"
+  | "GUARDIAN_NOT_ALLOWED"
+  | "GUARDIAN_CHECK_FAILED";
 
 export interface ApiErrorResponse {
   error: string;

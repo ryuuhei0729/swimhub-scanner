@@ -2,6 +2,7 @@ import { NextResponse, type NextRequest } from "next/server";
 import type { SupabaseClient } from "@supabase/supabase-js";
 import { verifyAuth } from "@/lib/api-helpers";
 import { createAdminClient } from "@/lib/supabase/server";
+import { getStripe } from "@/lib/stripe";
 import type { ApiErrorResponse } from "@swimhub-scanner/shared/types/api";
 
 const DELETE_STORAGE_MAX_ATTEMPTS = 3;
@@ -66,6 +67,56 @@ async function invokeDeleteUserStorageWithRetry(
   return { success: false, errors: lastError ? [lastError] : ["unknown error"] };
 }
 
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/**
+ * 顧客が Stripe 側に既に無いことを理由にした失敗か (StripeInvalidRequestError の code / statusCode)。
+ * 削除の目的は「顧客が存在しないこと」なので成功として扱う。これを中断にすると退会が毎回失敗する。
+ */
+function isStripeCustomerMissing(error: unknown): boolean {
+  if (!error || typeof error !== "object") return false;
+  const { code, statusCode } = error as { code?: unknown; statusCode?: unknown };
+  return code === "resource_missing" || statusCode === 404;
+}
+
+async function deleteStripeCustomer(stripe: ReturnType<typeof getStripe>, customerId: string): Promise<void> {
+  try {
+    await stripe.customers.del(customerId);
+  } catch (error) {
+    if (!isStripeCustomerMissing(error)) throw error;
+  }
+}
+
+/**
+ * Stripe の顧客を削除する (購読も同時に解約され、請求が止まる)。
+ * 保存済みの stripe_customer_id があればそれを、無ければ metadata.supabase_user_id で Search した全件を削除する。
+ * 失敗は例外のまま投げ、呼び出し元は auth ユーザーを消さずに中断する (「退会したのに課金が続く」を防ぐ)。
+ */
+async function deleteStripeCustomers(adminClient: SupabaseClient, uid: string): Promise<void> {
+  const { data: subscription, error } = await adminClient
+    .from("user_subscriptions")
+    .select("stripe_customer_id")
+    .eq("id", uid)
+    .maybeSingle();
+  if (error) throw error;
+
+  const stripe = getStripe();
+  const savedId = (subscription as { stripe_customer_id: string | null } | null)?.stripe_customer_id;
+  if (savedId) {
+    await deleteStripeCustomer(stripe, savedId);
+    return;
+  }
+
+  // Search クエリへの注入を防ぐため、UUID 形式でない uid は Search に渡さない
+  if (!UUID_REGEX.test(uid)) {
+    throw new Error("uid が UUID 形式ではないため Stripe の顧客を検索できません");
+  }
+  const found = await stripe.customers.search({ query: `metadata["supabase_user_id"]:"${uid}"` });
+  for (const customer of found.data) {
+    await deleteStripeCustomer(stripe, customer.id);
+  }
+}
+
 export async function DELETE(request: NextRequest) {
   const authResult = await verifyAuth(request);
   if ("error" in authResult) {
@@ -89,6 +140,9 @@ export async function DELETE(request: NextRequest) {
         { status: 500 },
       );
     }
+
+    // Stripe の顧客を削除 (user_subscriptions の行を消す前に保存値を読む)。失敗したら退会を中断する
+    await deleteStripeCustomers(adminClient, uid);
 
     // Delete user's usage data
     await adminClient.from("app_daily_usage").delete().eq("user_id", uid);

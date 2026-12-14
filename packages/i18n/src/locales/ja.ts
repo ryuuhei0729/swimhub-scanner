@@ -150,6 +150,14 @@ const ja = {
       updateFailed: "パスワードの更新に失敗しました。もう一度お試しください",
       unexpectedError: "予期しないエラーが発生しました",
     },
+    deepLinkAlreadyLoggedIn: {
+      title: "ログイン中です",
+      message: "このリンクを使うには、ログアウトしてからもう一度開いてください。",
+    },
+    guardianNotAllowed: {
+      title: "保護者アカウントではログインできません",
+      description: "保護者アカウントは SwimHub アプリ専用のため、SwimHub Scanner では使えません。",
+    },
     errors: {
       invalidCredentials: "メールアドレスまたはパスワードが正しくありません",
       emailNotConfirmed: "メールアドレスが確認されていません",

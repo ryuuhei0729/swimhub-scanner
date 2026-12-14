@@ -42,6 +42,7 @@ function AuthGate() {
     isAuthenticated,
     loading,
     transitioning,
+    guardianCheckPending,
     pendingRecoveryCheck,
     setPendingRecoveryCheck,
   } = useAuth();
@@ -51,12 +52,17 @@ function AuthGate() {
   const redirectDone = useRef(false);
   const prevAuthStateRef = useRef({ user: !!user });
   const prevSegmentsRef = useRef<string | undefined>(segments[0]);
+  const segmentsRef = useRef<readonly string[]>(segments);
+  useEffect(() => {
+    segmentsRef.current = segments;
+  }, [segments]);
   // 同一 code を重複処理しない（getInitialURL が `t` 等の依存変化で再実行された場合や、
   // addEventListener と getInitialURL の両方から同じ URL が渡された場合の二重交換を防ぐ）
   const processedCodesRef = useRef<Set<string>>(new Set());
 
   useEffect(() => {
-    if (loading || transitioning) return;
+    // 保護者かどうかの判定が終わるまでは何も決めない (アプリ本体へ送らない)
+    if (loading || transitioning || guardianCheckPending) return;
 
     const prevUser = prevAuthStateRef.current.user;
     if (prevUser !== !!user) {
@@ -86,6 +92,7 @@ function AuthGate() {
     isAuthenticated,
     loading,
     transitioning,
+    guardianCheckPending,
     pendingRecoveryCheck,
     segments,
     router,
@@ -115,6 +122,15 @@ function AuthGate() {
   //   - `swimhub-scanner://reset-password` … パスワードリセット (recovery)。
   //     token_hash 形式の場合は type=recovery でも判別できる
   //   - それ以外（`swimhub-scanner://` 単体など）… メール確認 (signUp) 由来
+  // reset-password のリンクは expo-router が URL でその画面を先に開く。同じ画面にもう一度
+  // router.replace すると画面が作り直され、アンマウントの cleanup が pendingRecoveryCheck を
+  // false に戻して、判定の後に (app) へ移ってしまう (iOS シミュレータで確認)。すでにいるときは移らない。
+  const goToResetPassword = useCallback(() => {
+    const [group, screen] = segmentsRef.current;
+    if (group === "(auth)" && screen === "reset-password") return;
+    router.replace("/(auth)/reset-password");
+  }, [router]);
+
   const handleAuthDeepLink = useCallback(
     async (url: string | null, isColdStart: boolean = false) => {
       if (!url || !supabase) return;
@@ -186,7 +202,26 @@ function AuthGate() {
       if (tokenHashResult) {
         const { tokenHash, type } = tokenHashResult;
         if (processedCodesRef.current.has(tokenHash)) return;
+        // getInitialURL と url イベントから同じリンクが同時に届いても1回だけ処理するよう、
+        // await (getSession) より前に同期で印を付ける。ログイン中で断るときだけ外す
         processedCodesRef.current.add(tokenHash);
+
+        // ログイン中は、リンクでアカウントを切り替えない (細工されたリンクで別アカウントに
+        // 確認なしで入れられるのを防ぐ)。cold start では React state より先にここが走るので、
+        // state ではなく getSession で決める。取得に失敗したときもログイン中とみなす。
+        // 断ったリンクは処理済みにしない (ログアウト後に開き直せるように)。
+        let isLoggedIn = true;
+        try {
+          const { data, error } = await supabase.auth.getSession();
+          isLoggedIn = !!error || !!data.session;
+        } catch {
+          // ログイン中とみなす
+        }
+        if (isLoggedIn) {
+          processedCodesRef.current.delete(tokenHash);
+          Alert.alert(t("auth.deepLinkAlreadyLoggedIn.title"), t("auth.deepLinkAlreadyLoggedIn.message"));
+          return;
+        }
 
         const isRecovery = type === "recovery" || hostname === "reset-password";
         if (isRecovery) {
@@ -203,7 +238,7 @@ function AuthGate() {
           }
 
           if (isRecovery) {
-            router.replace("/(auth)/reset-password");
+            goToResetPassword();
           }
         } catch (err) {
           console.error("認証リンクのセッション確立で例外が発生:", err);
@@ -237,7 +272,7 @@ function AuthGate() {
         }
 
         if (isRecovery) {
-          router.replace("/(auth)/reset-password");
+          goToResetPassword();
         }
       } catch (err) {
         console.error("認証リンクのセッション確立で例外が発生:", err);
@@ -245,7 +280,7 @@ function AuthGate() {
         Alert.alert(t("common.error"), t("auth.errors.deepLinkFailed"));
       }
     },
-    [router, t, setPendingRecoveryCheck],
+    [t, setPendingRecoveryCheck, goToResetPassword],
   );
 
   // メール確認リンクなどで、アプリが起動していない状態から開かれた場合 (cold start)。
@@ -268,7 +303,10 @@ function AuthGate() {
     return <SupabaseErrorScreen />;
   }
 
-  if (loading || transitioning) {
+  // 遷移中・判定中にアプリ本体を見せないためにスピナーに替えるのは、(auth) の外だけにする。
+  // (auth) の画面を外すと、パスワード再設定画面が判定の間にアンマウントされ、cleanup で
+  // pendingRecoveryCheck が false に戻り、判定の後に (app) へ移ってしまう。
+  if (loading || ((transitioning || guardianCheckPending) && segments[0] !== "(auth)")) {
     return (
       <View style={styles.loadingContainer}>
         <ActivityIndicator size="large" color={colors.primary} />

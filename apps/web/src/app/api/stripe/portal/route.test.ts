@@ -10,6 +10,7 @@
 
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeTable } from "@/__tests__/helpers/fakeSupabaseTable";
 
 vi.mock("@/lib/stripe", () => ({
   getStripe: vi.fn(),
@@ -19,9 +20,14 @@ vi.mock("@/lib/api-helpers", () => ({
   verifyAuth: vi.fn(),
 }));
 
+// admin クライアント (service_role) は F2-1 の describe が差し替える。
+// vi.resetAllMocks で消えないよう、factory は vi.fn ではなく素の関数で holder を読む
+const adminHolder = vi.hoisted(() => ({ client: null as unknown }));
 vi.mock("@/lib/supabase/server", () => ({
   createServerComponentClient: vi.fn(),
+  createAdminClient: () => adminHolder.client,
 }));
+vi.mock("server-only", () => ({}));
 
 function makeRequest(): NextRequest {
   return new NextRequest("http://localhost/api/stripe/portal", {
@@ -113,5 +119,109 @@ describe("POST /api/stripe/portal (scanner) — UUID 検証 (V19)", () => {
     const res = await POST(makeRequest());
     expect(customersSearchMock).toHaveBeenCalledTimes(1);
     expect(res.status).not.toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F2-1 (2026-12 セキュリティ修正): Search で見つけた stripe_customer_id は admin クライアントで保存する。
+// 保存がエラーか0行なら、ポータルのセッションを作らずにエラーを返す。
+// 本人のクライアント (verifyAuth の supabase・createServerComponentClient) では書かない。
+// ---------------------------------------------------------------------------
+describe("POST /api/stripe/portal (scanner) — F2-1 stripe_customer_id を admin で保存する", () => {
+  const UID = "550e8400-e29b-41d4-a716-446655440000";
+
+  let userDb: ReturnType<typeof createFakeTable>;
+  let adminDb: ReturnType<typeof createFakeTable>;
+  let portalCreate: ReturnType<typeof vi.fn>;
+  let search: ReturnType<typeof vi.fn>;
+
+  async function setup({
+    cachedCustomerId = null as string | null,
+    updateRows = 1,
+    updateError = null as unknown,
+  } = {}) {
+    const row = { stripe_customer_id: cachedCustomerId };
+    userDb = createFakeTable({ selectRow: row });
+    adminDb = createFakeTable({ selectRow: row, updateRows, updateError });
+    const only = (db: ReturnType<typeof createFakeTable>) => ({
+      from: (table: string) => {
+        if (table !== "user_subscriptions") throw new Error(`unexpected table: ${table}`);
+        return db.table;
+      },
+    });
+    adminHolder.client = only(adminDb);
+
+    search = vi.fn().mockResolvedValue({ data: [{ id: "cus_found" }] });
+    portalCreate = vi.fn().mockResolvedValue({ url: "https://billing.stripe.com/p/session" });
+    const stripeModule = await import("@/lib/stripe");
+    vi.mocked(stripeModule.getStripe).mockReturnValue({
+      customers: { search },
+      billingPortal: { sessions: { create: portalCreate } },
+    } as never);
+
+    const supabaseModule = await import("@/lib/supabase/server");
+    vi.mocked(supabaseModule.createServerComponentClient).mockResolvedValue(only(userDb) as never);
+
+    const apiHelpers = await import("@/lib/api-helpers");
+    vi.mocked(apiHelpers.verifyAuth).mockResolvedValue({
+      result: { auth: { uid: UID, email: "test@example.com" }, supabase: only(userDb), setCookiesOnResponse: vi.fn() },
+    } as never);
+  }
+
+  beforeEach(() => {
+    vi.resetAllMocks();
+  });
+
+  afterEach(() => {
+    vi.restoreAllMocks();
+  });
+
+  const updates = (db: ReturnType<typeof createFakeTable>) => db.writes.filter((w) => w.op === "update");
+
+  it("Search で見つけた顧客 ID を admin クライアントで本人の行 (id = uid) に保存し、本人のクライアントでは書かない", async () => {
+    await setup();
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    expect(updates(adminDb)).toHaveLength(1);
+    expect(updates(adminDb)[0]!.values).toMatchObject({ stripe_customer_id: "cus_found" });
+    expect(updates(adminDb)[0]!.filters).toContainEqual(["id", UID]);
+    expect(updates(userDb)).toEqual([]);
+    expect(portalCreate).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_found" }));
+  });
+
+  it("保存が0行ならポータルのセッションを作らず、エラーを返す (url を返さない)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await setup({ updateRows: 0 });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect((await res.json()).url).toBeUndefined();
+    expect(portalCreate).not.toHaveBeenCalled();
+  });
+
+  it("保存がエラーならポータルのセッションを作らず、エラーを返す (url を返さない)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    await setup({ updateError: { message: "permission denied", code: "42501" } });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect((await res.json()).url).toBeUndefined();
+    expect(portalCreate).not.toHaveBeenCalled();
+  });
+
+  it("回帰: 顧客 ID が保存済みなら Search も保存もせず、その顧客でポータルを作る", async () => {
+    await setup({ cachedCustomerId: "cus_cached" });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest());
+
+    expect(res.status).toBe(200);
+    expect(search).not.toHaveBeenCalled();
+    expect(updates(adminDb)).toEqual([]);
+    expect(updates(userDb)).toEqual([]);
+    expect(portalCreate).toHaveBeenCalledWith(expect.objectContaining({ customer: "cus_cached" }));
   });
 });

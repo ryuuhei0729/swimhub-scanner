@@ -17,6 +17,33 @@ export interface VerifyAuthResult {
 }
 
 /**
+ * 保護者アカウントはこのアプリを使えない。呼び出し元本人の権限で RPC is_guardian_account を呼び、
+ * 保護者なら 403、判定できなければ 503 を返す (判定できないときに保護者でないとみなして通すことはしない)。
+ * 保護者でなければ null。
+ */
+async function rejectGuardian(
+  supabase: SupabaseClient,
+): Promise<NextResponse<ApiErrorResponse> | null> {
+  try {
+    const { data, error } = await supabase.rpc("is_guardian_account");
+    if (error) throw error;
+    if (data === true) {
+      return NextResponse.json(
+        { error: "保護者アカウントではこのアプリを利用できません", code: "GUARDIAN_NOT_ALLOWED" as const },
+        { status: 403 },
+      );
+    }
+    return null;
+  } catch (err) {
+    console.error("is_guardian_account の判定に失敗しました:", err);
+    return NextResponse.json(
+      { error: "アカウントの確認に失敗しました。時間をおいて再度お試しください", code: "GUARDIAN_CHECK_FAILED" as const },
+      { status: 503 },
+    );
+  }
+}
+
+/**
  * Verify Bearer token from Authorization header (mobile clients).
  */
 async function verifyBearerToken(
@@ -52,6 +79,9 @@ async function verifyBearerToken(
       ),
     };
   }
+
+  const guardianError = await rejectGuardian(supabase);
+  if (guardianError) return { error: guardianError };
 
   return {
     result: {
@@ -104,6 +134,9 @@ export async function verifyAuth(
       ),
     };
   }
+
+  const guardianError = await rejectGuardian(supabase);
+  if (guardianError) return { error: guardianError };
 
   return {
     result: {

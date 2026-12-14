@@ -11,6 +11,7 @@
 
 import { NextRequest } from "next/server";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createFakeTable } from "@/__tests__/helpers/fakeSupabaseTable";
 
 // ---------------------------------------------------------------------------
 // モジュールモック (実装前はスケルトン状態のまま)
@@ -25,6 +26,16 @@ vi.mock("@/lib/stripe", () => ({
 vi.mock("@/lib/api-helpers", () => ({
   verifyAuth: vi.fn(),
 }));
+
+// admin クライアント (service_role)。F2-1 の describe が中身を差し替える。
+// vi.resetAllMocks で消えないよう、factory は vi.fn ではなく素の関数で holder を読む
+const adminHolder = vi.hoisted(() => ({ client: null as unknown }));
+vi.mock("@/lib/supabase/server", () => ({
+  createAdminClient: () => adminHolder.client,
+  createServerComponentClient: async () => adminHolder.client,
+  createRouteHandlerClient: () => ({ client: adminHolder.client, setCookiesOnResponse: () => {} }),
+}));
+vi.mock("server-only", () => ({}));
 
 // ---------------------------------------------------------------------------
 // ヘルパー: テスト用 NextRequest を生成
@@ -179,5 +190,144 @@ describe("POST /api/stripe/checkout (scanner) — UUID 検証", () => {
     const req = makeRequest({ priceId: "price_evil_injection" });
     const res = await POST(req);
     expect(res.status).toBe(400);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F2-1 (2026-12 セキュリティ修正): stripe_customer_id は admin クライアントで保存する
+//
+// 本人セッションのクライアントには user_subscriptions の UPDATE ポリシーが無く、0行・エラー無しで
+// 黙って保存されていなかった (退会時に Stripe の解約が飛ばされる原因)。保存がエラーか0行なら、
+// Checkout セッションを作らずにエラーを返す。
+// ---------------------------------------------------------------------------
+describe("POST /api/stripe/checkout (scanner) — F2-1 stripe_customer_id を admin で保存する", () => {
+  const UID = "550e8400-e29b-41d4-a716-446655440000";
+  const FREE_ROW = { plan: "free", status: null, trial_start: null, stripe_customer_id: null };
+
+  let userDb: ReturnType<typeof createFakeTable>;
+  let adminDb: ReturnType<typeof createFakeTable>;
+  let stripe: {
+    customers: { search: ReturnType<typeof vi.fn>; create: ReturnType<typeof vi.fn> };
+    checkout: { sessions: { create: ReturnType<typeof vi.fn> } };
+  };
+
+  function setup({
+    row = FREE_ROW as Record<string, unknown>,
+    updateRows = 1,
+    updateError = null as unknown,
+    existingCustomerIds = [] as string[],
+  } = {}) {
+    userDb = createFakeTable({ selectRow: row, updateRows: 1 });
+    adminDb = createFakeTable({ selectRow: row, updateRows, updateError });
+    adminHolder.client = {
+      from: (table: string) => {
+        if (table !== "user_subscriptions") throw new Error(`unexpected table: ${table}`);
+        return adminDb.table;
+      },
+    };
+    stripe = {
+      customers: {
+        search: vi.fn().mockResolvedValue({ data: existingCustomerIds.map((id) => ({ id })) }),
+        create: vi.fn().mockResolvedValue({ id: "cus_new" }),
+      },
+      checkout: { sessions: { create: vi.fn().mockResolvedValue({ url: "https://checkout.stripe.com/c/session" }) } },
+    };
+    vi.mocked(getStripeFn()).mockReturnValue(stripe as never);
+    vi.mocked(verifyAuthFn()).mockResolvedValue({
+      result: {
+        auth: { uid: UID, email: "test@example.com" },
+        supabase: {
+          from: (table: string) => {
+            if (table !== "user_subscriptions") throw new Error(`unexpected table: ${table}`);
+            return userDb.table;
+          },
+        },
+        setCookiesOnResponse: vi.fn(),
+      },
+    } as never);
+  }
+
+  let getStripeFn: () => (typeof import("@/lib/stripe"))["getStripe"];
+  let verifyAuthFn: () => (typeof import("@/lib/api-helpers"))["verifyAuth"];
+
+  beforeEach(async () => {
+    vi.resetAllMocks();
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_MONTHLY_PRICE_ID", "price_test_monthly");
+    vi.stubEnv("NEXT_PUBLIC_STRIPE_YEARLY_PRICE_ID", "price_test_yearly");
+    const stripeModule = await import("@/lib/stripe");
+    const apiHelpers = await import("@/lib/api-helpers");
+    getStripeFn = () => stripeModule.getStripe;
+    verifyAuthFn = () => apiHelpers.verifyAuth;
+  });
+
+  afterEach(() => {
+    vi.unstubAllEnvs();
+    vi.restoreAllMocks();
+  });
+
+  const updates = (db: ReturnType<typeof createFakeTable>) => db.writes.filter((w) => w.op === "update");
+
+  it("新しく作った顧客 ID を admin クライアントで本人の行 (id = uid) に保存し、本人セッションのクライアントでは書かない", async () => {
+    setup();
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ priceId: "price_test_monthly" }));
+
+    expect(res.status).toBe(200);
+    expect((await res.json()).url).toBe("https://checkout.stripe.com/c/session");
+    expect(updates(adminDb)).toHaveLength(1);
+    expect(updates(adminDb)[0]!.values).toMatchObject({ stripe_customer_id: "cus_new" });
+    expect(updates(adminDb)[0]!.filters).toContainEqual(["id", UID]);
+    expect(updates(userDb)).toEqual([]);
+  });
+
+  it("Stripe の Search で見つかった既存の顧客 ID も admin で保存し、その顧客で Checkout を作る", async () => {
+    setup({ existingCustomerIds: ["cus_existing"] });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ priceId: "price_test_monthly" }));
+
+    expect(res.status).toBe(200);
+    expect(stripe.customers.create).not.toHaveBeenCalled();
+    expect(updates(adminDb)).toHaveLength(1);
+    expect(updates(adminDb)[0]!.values).toMatchObject({ stripe_customer_id: "cus_existing" });
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customer: "cus_existing" }),
+    );
+    expect(updates(userDb)).toEqual([]);
+  });
+
+  it("保存が0行なら Checkout セッションを作らず、エラーを返す (url を返さない)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setup({ updateRows: 0 });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ priceId: "price_test_monthly" }));
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect((await res.json()).url).toBeUndefined();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("保存がエラーなら Checkout セッションを作らず、エラーを返す (url を返さない)", async () => {
+    vi.spyOn(console, "error").mockImplementation(() => {});
+    setup({ updateError: { message: "permission denied", code: "42501" } });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ priceId: "price_test_monthly" }));
+
+    expect(res.status).toBeGreaterThanOrEqual(400);
+    expect((await res.json()).url).toBeUndefined();
+    expect(stripe.checkout.sessions.create).not.toHaveBeenCalled();
+  });
+
+  it("回帰: 顧客 ID が保存済みなら Search も保存もせず、その顧客で Checkout を作る", async () => {
+    setup({ row: { ...FREE_ROW, stripe_customer_id: "cus_cached" } });
+    const { POST } = await import("./route");
+    const res = await POST(makeRequest({ priceId: "price_test_monthly" }));
+
+    expect(res.status).toBe(200);
+    expect(stripe.customers.search).not.toHaveBeenCalled();
+    expect(updates(adminDb)).toEqual([]);
+    expect(updates(userDb)).toEqual([]);
+    expect(stripe.checkout.sessions.create).toHaveBeenCalledWith(
+      expect.objectContaining({ customer: "cus_cached" }),
+    );
   });
 });

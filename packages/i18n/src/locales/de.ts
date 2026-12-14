@@ -156,6 +156,14 @@ const de: TranslationShape = {
       updateFailed: "Passwort konnte nicht aktualisiert werden. Bitte versuchen Sie es erneut",
       unexpectedError: "Ein unerwarteter Fehler ist aufgetreten",
     },
+    deepLinkAlreadyLoggedIn: {
+      title: "Sie sind bereits angemeldet",
+      message: "Um diesen Link zu verwenden, melden Sie sich zuerst ab und öffnen Sie ihn dann erneut.",
+    },
+    guardianNotAllowed: {
+      title: "Anmeldung mit einem Elternkonto nicht möglich",
+      description: "Ein Elternkonto ist nur in der SwimHub-App nutzbar und kann daher nicht mit SwimHub Scanner verwendet werden.",
+    },
     errors: {
       invalidCredentials: "Ungültige E-Mail oder Passwort",
       emailNotConfirmed: "E-Mail nicht bestätigt",

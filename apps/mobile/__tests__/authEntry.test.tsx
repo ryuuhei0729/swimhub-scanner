@@ -70,6 +70,8 @@ jest.mock("@/lib/supabase", () => ({
   get supabase() {
     return {
       auth: mockAuthApi,
+      // F7 (2026-12): ログイン後に AuthProvider が保護者かを判定する。このファイルでは「保護者でない」
+      rpc: () => Promise.resolve({ data: false, error: null }),
       from: () => ({
         select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
       }),

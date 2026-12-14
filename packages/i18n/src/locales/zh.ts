@@ -149,6 +149,14 @@ const zh: TranslationShape = {
       updateFailed: "密码更新失败，请重试",
       unexpectedError: "发生意外错误",
     },
+    deepLinkAlreadyLoggedIn: {
+      title: "您已登录",
+      message: "要使用此链接，请先退出登录，然后重新打开。",
+    },
+    guardianNotAllowed: {
+      title: "家长账户无法登录",
+      description: "家长账户仅限在 SwimHub 应用中使用，因此无法用于 SwimHub Scanner。",
+    },
     errors: {
       invalidCredentials: "邮箱或密码不正确",
       emailNotConfirmed: "邮箱尚未验证",

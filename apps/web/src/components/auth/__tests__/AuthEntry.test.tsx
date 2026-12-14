@@ -244,6 +244,24 @@ describe("callback からのエラー表示 (今の出し方のまま)", () => {
     expect(screen.getByText(message)).toBeInTheDocument();
   });
 
+  // F7-2 (2026-12 セキュリティ修正): 保護者アカウントを締め出したときの理由
+  it("?error=guardian_not_allowed で保護者アカウントは使えない理由 (auth.guardianNotAllowed.description) を出し、汎用の「ログインに失敗」は出さない", async () => {
+    const guardian = (ja.auth as Record<string, unknown>).guardianNotAllowed as
+      | { title?: string; description?: string }
+      | undefined;
+    expect(guardian?.description, "ja.auth.guardianNotAllowed.description が未定義").toEqual(expect.any(String));
+    await openAt("/ja/login?error=guardian_not_allowed", <AuthEntry />);
+    expect(screen.getByRole("alert").textContent).toContain(guardian!.description!);
+    expect(screen.queryByText(ja.auth.loginFailed)).toBeNull();
+  });
+
+  it("?error=guardian_not_allowed でも3つのボタンは押せる (別のアカウントでログインし直せる)", async () => {
+    await openAt("/ja/login?error=guardian_not_allowed", <AuthEntry />);
+    expect(isInert(appleButton())).toBe(false);
+    expect(isInert(googleButton())).toBe(false);
+    expect(isInert(emailButton())).toBe(false);
+  });
+
   it("エラーが無ければ何も出さない", async () => {
     await openAt("/ja/login", <AuthEntry />);
     expect(screen.queryByText(ja.auth.loginFailed)).toBeNull();
