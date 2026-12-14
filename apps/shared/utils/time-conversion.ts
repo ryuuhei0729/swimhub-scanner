@@ -92,3 +92,24 @@ export function formatCircleTime(seconds: number): string {
   const secs = seconds % 60;
   return `${mins}'${secs.toString().padStart(2, "0")}"`;
 }
+
+/**
+ * サークルの入力文字列を秒にする。秒数 ("90") か 分:秒 ("1:30"・"1'30\"") を受け付ける。
+ * 秒は2桁で書く ("1:5" は 1分05秒とも 1分50秒とも読めるので受け付けない)。
+ * 読めない入力・0 以下は null。
+ */
+export function parseCircleInput(input: string): number | null {
+  const trimmed = input.trim().replace(/["”″]$/, "");
+  const minSec = /^(\d{1,3})[:'’′](\d{2})$/.exec(trimmed);
+  if (minSec) {
+    const secs = Number(minSec[2]);
+    if (secs >= 60) return null;
+    const total = Number(minSec[1]) * 60 + secs;
+    return total > 0 ? total : null;
+  }
+  if (/^\d{1,5}$/.test(trimmed)) {
+    const total = Number(trimmed);
+    return total > 0 ? total : null;
+  }
+  return null;
+}
