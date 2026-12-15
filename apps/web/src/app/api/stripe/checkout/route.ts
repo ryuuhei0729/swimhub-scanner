@@ -1,5 +1,6 @@
 import { NextRequest, NextResponse } from "next/server";
 import { verifyAuth } from "@/lib/api-helpers";
+import { createAdminClient } from "@/lib/supabase/server";
 import { getStripe } from "@/lib/stripe";
 
 export async function POST(request: NextRequest) {
@@ -90,10 +91,17 @@ export async function POST(request: NextRequest) {
         customerId = newCustomer.id;
       }
 
-      await supabase
+      // user_subscriptions の stripe_customer_id は本人セッションからは書けないので admin (service_role) で保存する。
+      // 保存できないと退会時に顧客を見つけられず課金が残るため、保存できなければ Checkout を作らない
+      const { data: saved, error: saveError } = await createAdminClient()
         .from("user_subscriptions")
         .update({ stripe_customer_id: customerId })
-        .eq("id", uid);
+        .eq("id", uid)
+        .select("id");
+      if (saveError || !saved || saved.length === 0) {
+        console.error("stripe_customer_id の保存に失敗しました:", saveError);
+        return NextResponse.json({ error: "Checkout セッションの作成に失敗しました" }, { status: 500 });
+      }
     }
 
     // 5. Checkout Session 作成

@@ -152,6 +152,14 @@ const ko: TranslationShape = {
       updateFailed: "비밀번호 변경에 실패했습니다. 다시 시도해 주세요",
       unexpectedError: "예기치 않은 오류가 발생했습니다",
     },
+    deepLinkAlreadyLoggedIn: {
+      title: "이미 로그인되어 있습니다",
+      message: "이 링크를 사용하려면 먼저 로그아웃한 뒤 다시 열어 주세요.",
+    },
+    guardianNotAllowed: {
+      title: "보호자 계정으로는 로그인할 수 없습니다",
+      description: "보호자 계정은 SwimHub 앱 전용이므로 SwimHub Scanner에서는 사용할 수 없습니다.",
+    },
     errors: {
       invalidCredentials: "이메일 또는 비밀번호가 올바르지 않습니다",
       emailNotConfirmed: "이메일이 인증되지 않았습니다",

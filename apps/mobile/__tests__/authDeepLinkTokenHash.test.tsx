@@ -25,6 +25,8 @@ import * as Linking from "expo-linking";
 import { supabase } from "../lib/supabase";
 import { useRouter } from "expo-router";
 import { useAuth } from "../contexts/AuthProvider";
+import { Alert } from "react-native";
+import { i18nResources, supportedLocales } from "@swimhub-scanner/i18n";
 
 // AuthGate のリダイレクトを確かめる describe が、今いるルートグループを差し替える
 let mockSegments: string[] = [];
@@ -70,6 +72,8 @@ jest.mock("../lib/supabase", () => ({
       verifyOtp: jest.fn(),
       exchangeCodeForSession: jest.fn(),
       setSession: jest.fn(),
+      // F6: ログイン中かどうかは getSession で決める (既定は未ログイン)
+      getSession: jest.fn(),
     },
   },
 }));
@@ -107,6 +111,7 @@ jest.mock("expo-linking", () => {
 const mockVerifyOtp = supabase!.auth.verifyOtp as jest.Mock;
 const mockExchangeCodeForSession = supabase!.auth.exchangeCodeForSession as jest.Mock;
 const mockSetSession = supabase!.auth.setSession as jest.Mock;
+const mockGetSession = supabase!.auth.getSession as jest.Mock;
 const mockUseRouter = useRouter as jest.Mock;
 const mockUseAuth = useAuth as jest.Mock;
 const setInitialUrl = (Linking as unknown as { __setInitialUrl: (url: string | null) => void })
@@ -122,6 +127,7 @@ beforeEach(() => {
   mockVerifyOtp.mockResolvedValue({ data: {}, error: null });
   mockExchangeCodeForSession.mockResolvedValue({ data: { session: { access_token: "t" } }, error: null });
   mockSetSession.mockResolvedValue({ data: {}, error: null });
+  mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
   mockUseRouter.mockReturnValue({ replace: mockRouterReplace });
   mockUseAuth.mockReturnValue({
     user: null,
@@ -407,5 +413,214 @@ describe("RootLayout(AuthGate) — 未ログインは get-started へ (ゲスト
     await act(async () => {});
 
     expect(mockRouterReplace).not.toHaveBeenCalled();
+  });
+});
+
+// ---------------------------------------------------------------------------
+// F6 (2026-12 セキュリティ修正, SPRINT-CONTRACT.md 裁定 D4・「F6 のログイン中の判定」):
+// ログイン中に token_hash のリンクが来たら verifyOtp を呼ばずに断る (細工したリンクで攻撃者の
+// アカウントへ確認なしに切り替わる「ログイン CSRF」を防ぐ)。
+//   F6-1 ログイン中 (getSession にセッションあり) は verifyOtp を呼ばず、auth.deepLinkAlreadyLoggedIn の Alert を出す。
+//        そのリンクは処理済みとして記録しない (ログアウト後に開き直せる)
+//   F6-2 未ログインなら従来どおり verifyOtp (signup・recovery・email_change)。パスワード再設定の流れは不変
+//   F6-4 ?code (Google/Apple の PKCE) は不変
+// ログイン中かどうかは getSession で決め、React state (useAuth) では決めない
+// (コールドスタートでは deep link の処理が state の確定より先に走る)。
+// ---------------------------------------------------------------------------
+
+/** Alert の (title, message) が、キー名 (t のモック) かいずれかの言語の訳文と一致するか */
+function isAlreadyLoggedInAlert(args: unknown[]): boolean {
+  const [title, message] = args;
+  const candidates = (field: "title" | "message") => [
+    `auth.deepLinkAlreadyLoggedIn.${field}`,
+    ...supportedLocales.map((l) => {
+      const auth = (i18nResources[l].translation as unknown as { auth: Record<string, Record<string, string> | undefined> }).auth;
+      return auth.deepLinkAlreadyLoggedIn?.[field];
+    }),
+  ].filter((v): v is string => typeof v === "string");
+  return candidates("title").includes(String(title)) && candidates("message").includes(String(message));
+}
+
+describe("RootLayout(AuthGate) — F6 ログイン中は token_hash のリンクで切り替えない", () => {
+  const LOGGED_IN_SESSION = { access_token: "current-user-token", user: { id: "current-user" } };
+  let alertSpy: jest.SpyInstance;
+
+  beforeEach(() => {
+    alertSpy = jest.spyOn(Alert, "alert").mockImplementation(() => {});
+  });
+  afterEach(() => {
+    alertSpy.mockRestore();
+  });
+
+  function urlHandler(): (e: { url: string }) => unknown {
+    const listenerCalls = (Linking.addEventListener as jest.Mock).mock.calls as [string, (e: { url: string }) => unknown][];
+    const handler = listenerCalls.find(([eventName]) => eventName === "url")?.[1];
+    if (!handler) throw new Error("url リスナーが登録されていない");
+    return handler;
+  }
+
+  it.each([
+    ["signup", "swimhub-scanner://?token_hash=attacker-hash&type=signup"],
+    ["magiclink", "swimhub-scanner://?token_hash=attacker-hash&type=magiclink"],
+    ["email", "swimhub-scanner://?token_hash=attacker-hash&type=email"],
+    ["email_change", "swimhub-scanner://?token_hash=attacker-hash&type=email_change"],
+    ["recovery", "swimhub-scanner://reset-password?token_hash=attacker-hash&type=recovery"],
+  ])("F6-1: ログイン中に type=%s のリンクが来たら verifyOtp を呼ばず、「ログイン中です」の Alert を1回出す", async (_type, url) => {
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl(url);
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+    expect(isAlreadyLoggedInAlert(alertSpy.mock.calls[0]!)).toBe(true);
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+    expect(mockExchangeCodeForSession).not.toHaveBeenCalled();
+    expect(mockSetSession).not.toHaveBeenCalled();
+  });
+
+  it("F6-1: ログイン中に recovery のリンクが来ても、パスワード再設定画面へ移らず、リカバリー待ちのまま残さない", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl("swimhub-scanner://reset-password?token_hash=attacker-hash&type=recovery");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    await act(async () => {});
+    expect(mockRouterReplace).not.toHaveBeenCalledWith("/(auth)/reset-password");
+    // true にしたなら false に戻している (AuthGate の (app) への遷移を止めたままにしない)
+    const pending = mockSetPendingRecoveryCheck.mock.calls.map((c) => c[0]);
+    expect(pending.length === 0 || pending[pending.length - 1] === false).toBe(true);
+  });
+
+  it("F6-1: 断ったリンクは処理済みにしない。ログアウト後に同じリンクを開き直すと verifyOtp が呼ばれる", async () => {
+    const url = "swimhub-scanner://?token_hash=reopen-hash&type=signup";
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl(url);
+    await render(<RootLayout />);
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+
+    // ログアウトした
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: null });
+    await act(async () => {
+      await urlHandler()({ url });
+    });
+
+    await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "reopen-hash" }));
+    expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it("F6-1: React state がまだ未ログイン (コールドスタートで state 確定前) でも、getSession にセッションがあれば断る", async () => {
+    mockUseAuth.mockReturnValue({
+      user: null,
+      isAuthenticated: false,
+      loading: false,
+      transitioning: false,
+      pendingRecoveryCheck: false,
+      setPendingRecoveryCheck: mockSetPendingRecoveryCheck,
+    });
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl("swimhub-scanner://?token_hash=attacker-hash&type=signup");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalled());
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+    expect(mockGetSession).toHaveBeenCalled();
+  });
+
+  it("F6-1: React state がログイン済みでも、getSession にセッションが無ければ (ログアウト直後など) 従来どおり verifyOtp する", async () => {
+    mockUseAuth.mockReturnValue({
+      user: { id: "stale-user" },
+      isAuthenticated: true,
+      loading: false,
+      transitioning: false,
+      pendingRecoveryCheck: false,
+      setPendingRecoveryCheck: mockSetPendingRecoveryCheck,
+    });
+    setInitialUrl("swimhub-scanner://?token_hash=abc123&type=signup");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "signup", token_hash: "abc123" }));
+    expect(mockGetSession).toHaveBeenCalled();
+  });
+
+  it("F6-1 (v2 裁定): getSession がエラーを返したらログイン中とみなして断る (verifyOtp を呼ばない)", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: null }, error: { message: "storage read failed" } });
+    setInitialUrl("swimhub-scanner://?token_hash=attacker-hash&type=signup");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+    expect(isAlreadyLoggedInAlert(alertSpy.mock.calls[0]!)).toBe(true);
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("F6-1 (v2 裁定): getSession が例外を投げてもログイン中とみなして断る", async () => {
+    mockGetSession.mockRejectedValue(new Error("boom"));
+    setInitialUrl("swimhub-scanner://?token_hash=attacker-hash&type=signup");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(alertSpy).toHaveBeenCalledTimes(1));
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("回帰 (F6 で getSession の await が入った後も): 未ログインで同じ token_hash のリンクが getInitialURL と url イベントから同時に届いても verifyOtp は1回", async () => {
+    const url = "swimhub-scanner://?token_hash=concurrent-hash&type=signup";
+    // getSession を遅らせ、1本目が判定待ちの間に2本目が届く状況を作る
+    let releaseSession: () => void = () => {};
+    const gate = new Promise<void>((r) => {
+      releaseSession = r;
+    });
+    mockGetSession.mockImplementation(async () => {
+      await gate;
+      return { data: { session: null }, error: null };
+    });
+    setInitialUrl(url);
+    await render(<RootLayout />);
+    await act(async () => {
+      void urlHandler()({ url });
+    });
+    await act(async () => {
+      releaseSession();
+    });
+
+    await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalled());
+    await act(async () => {
+      await new Promise((r) => setTimeout(r, 50));
+    });
+    expect(mockVerifyOtp).toHaveBeenCalledTimes(1);
+  });
+
+  it("F6-2: 未ログインなら type=email_change も従来どおり verifyOtp する (Alert は出さない)", async () => {
+    setInitialUrl("swimhub-scanner://?token_hash=change-hash&type=email_change");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "email_change", token_hash: "change-hash" }));
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("F6-2: 未ログインの recovery は従来どおり verifyOtp → reset-password へ移る (getSession を見たうえで)", async () => {
+    setInitialUrl("swimhub-scanner://reset-password?token_hash=reset-hash&type=recovery");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockRouterReplace).toHaveBeenCalledWith("/(auth)/reset-password"));
+    expect(mockVerifyOtp).toHaveBeenCalledWith({ type: "recovery", token_hash: "reset-hash" });
+    expect(mockGetSession).toHaveBeenCalled();
+    expect(alertSpy).not.toHaveBeenCalled();
+  });
+
+  it("F6-4: ログイン中でも ?code (PKCE) のリンクは従来どおり exchangeCodeForSession する", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl("swimhub-scanner://reset-password?code=pkce-code-001");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockExchangeCodeForSession).toHaveBeenCalledWith("pkce-code-001"));
+    expect(mockVerifyOtp).not.toHaveBeenCalled();
+  });
+
+  it("F6-4: ログイン中でも Google OAuth の auth/callback?code は従来どおり安全網が交換する", async () => {
+    mockGetSession.mockResolvedValue({ data: { session: LOGGED_IN_SESSION }, error: null });
+    setInitialUrl("swimhub-scanner://auth/callback?code=oauth-code-f6");
+    await render(<RootLayout />);
+
+    await waitFor(() => expect(mockExchangeCodeForSession).toHaveBeenCalledWith("oauth-code-f6"));
+    expect(alertSpy).not.toHaveBeenCalled();
   });
 });

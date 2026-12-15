@@ -1,6 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useEffect, useRef, useMemo, useState, type ReactNode } from "react";
+import { useParams, useRouter } from "next/navigation";
 import { getSupabaseBrowserClient } from "@/lib/supabase/client";
 import { useAuthState } from "@swimhub-scanner/shared/hooks";
 import { LOGIN_METHOD_QUERY_PARAM, setLastLoginMethod } from "@/lib/lastLoginMethod";
@@ -29,6 +30,34 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   const supabase = useMemo(() => getSupabaseBrowserClient() ?? null, []);
   const { user, loading } = useAuthState(supabase);
   const [subscription, setSubscription] = useState<SubscriptionInfo | null>(null);
+  const router = useRouter();
+  const params = useParams();
+  const locale = (params.locale as string) || "ja";
+
+  // 保護者アカウントはこのアプリを使えない。user が決まったら (初期セッション・ログイン・切り替え) 判定し、
+  // 保護者ならこの端末のセッションだけ破棄 (local。global だと共有アカウントの他の保護者も締め出す) してログイン画面へ送る。
+  // 判定エラーのときは締め出さない (API が 403 / 503 で止める)
+  const userId = user?.id ?? null;
+  useEffect(() => {
+    if (!supabase || !userId) return;
+    let cancelled = false;
+    (async () => {
+      const { data, error } = await supabase.rpc("is_guardian_account");
+      if (cancelled) return;
+      if (error) {
+        console.error("is_guardian_account の判定に失敗しました:", error);
+        return;
+      }
+      if (data !== true) return;
+      await supabase.auth.signOut({ scope: "local" });
+      router.replace(`/${locale}/login?error=guardian_not_allowed`);
+    })().catch((err) => {
+      console.error("is_guardian_account の判定に失敗しました:", err);
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [supabase, userId, router, locale]);
 
   // サブスクリプション情報を取得
   const fetchSubscription = useCallback(

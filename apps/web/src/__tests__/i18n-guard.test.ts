@@ -19,6 +19,8 @@ import { describe, it, expect } from "vitest";
 import {
   isSupportedLocale,
   DEVICE_FALLBACK_LOCALE,
+  i18nResources,
+  supportedLocales,
   type SupportedLocale,
 } from "@swimhub-scanner/i18n";
 
@@ -95,5 +97,62 @@ describe("BCP 47 言語タグの境界値", () => {
   });
   it('isSupportedLocale("zh-CN") → false (region タグ付きは非対応、"zh" のみ対応)', () => {
     expect(isSupportedLocale("zh-CN")).toBe(false);
+  });
+});
+
+// ---------------------------------------------------------------------------
+// 2026-12 セキュリティ修正 (SPRINT-CONTRACT.md) の文言。web・mobile とも @swimhub-scanner/i18n を使う
+//   F6-6: auth.deepLinkAlreadyLoggedIn.{title,message} (ログイン中に届いたメールリンクを断るときの Alert)
+//   F7-6: auth.guardianNotAllowed.{title,description} (保護者アカウントを締め出すときの理由)
+// 用語の裁定: 保護者アカウントは en「Parent account」・de「Elternkonto」・zh「家长账户」(swim-hub の auth.guardianAppOnly に揃える)
+// ---------------------------------------------------------------------------
+describe("F6-6 / F7-6: 新しい文言が5言語に揃っている", () => {
+  const KEYS: Array<[string, readonly string[]]> = [
+    ["deepLinkAlreadyLoggedIn", ["title", "message"]],
+    ["guardianNotAllowed", ["title", "description"]],
+  ];
+
+  function lookup(locale: SupportedLocale, group: string, field: string): unknown {
+    const auth = (i18nResources[locale].translation as unknown as { auth: Record<string, unknown> }).auth;
+    const node = auth[group] as Record<string, unknown> | undefined;
+    return node?.[field];
+  }
+
+  it("対象のロケールは ja・en・de・ko・zh の5つ", () => {
+    expect([...supportedLocales].sort()).toEqual(["de", "en", "ja", "ko", "zh"]);
+  });
+
+  for (const [group, fields] of KEYS) {
+    for (const field of fields) {
+      it.each([...supportedLocales])(`auth.${group}.${field} が %s にあり、空でない`, (locale) => {
+        const value = lookup(locale, group, field);
+        expect(typeof value).toBe("string");
+        expect((value as string).trim().length).toBeGreaterThan(0);
+      });
+
+      it.each(supportedLocales.filter((l) => l !== "ja"))(
+        `auth.${group}.${field} の %s は ja の写しではない (翻訳されている)`,
+        (locale) => {
+          expect(lookup(locale, group, field)).not.toBe(lookup("ja", group, field));
+        },
+      );
+    }
+  }
+
+  it("ko の文言は en の写しでもない", () => {
+    for (const [group, fields] of KEYS) {
+      for (const field of fields) {
+        expect(lookup("ko", group, field)).not.toBe(lookup("en", group, field));
+      }
+    }
+  });
+
+  it.each([
+    ["en", /parent account/i],
+    ["de", /Elternkonto/],
+    ["zh", /家长账户/],
+  ] as const)("auth.guardianNotAllowed の %s は裁定の用語を使う", (locale, term) => {
+    const text = `${String(lookup(locale, "guardianNotAllowed", "title"))} ${String(lookup(locale, "guardianNotAllowed", "description"))}`;
+    expect(text).toMatch(term);
   });
 });

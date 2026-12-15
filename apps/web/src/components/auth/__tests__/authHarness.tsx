@@ -6,7 +6,8 @@
  * - next/image: ただの <img>
  * - @swimhub-scanner/shared/hooks の useAuthState: `authState` の user / loading をそのまま返す (既定は未ログイン・読み込み済み)
  * - @/lib/supabase/client: Supabase の auth の各メソッドを `authApi` の vi.fn で持つ。
- *   本物の AuthProvider を通すので、画面が AuthProvider 経由で呼んでもクライアントを直接呼んでも同じ fn に届く
+ *   本物の AuthProvider を通すので、画面が AuthProvider 経由で呼んでもクライアントを直接呼んでも同じ fn に届く。
+ *   RPC は `rpc` (既定は is_guardian_account などすべて `{ data: false, error: null }`)
  * - 描画: 本物の AuthProvider と、本物の文言 (@swimhub-scanner/i18n の i18next) で包む。文言の期待値は `ja` から引く
  *
  * このファイルで vi.mock したモジュールを、import する側のファイルで vi.mock し直さない (黙って無効になる)。
@@ -43,6 +44,7 @@ const h = vi.hoisted(() => ({
     getUser: vi.fn(),
     onAuthStateChange: vi.fn(),
   },
+  rpc: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
@@ -70,6 +72,7 @@ vi.mock("@swimhub-scanner/shared/hooks", () => ({
 vi.mock("@/lib/supabase/client", () => {
   const client = {
     auth: h.authApi,
+    rpc: h.rpc,
     from: () => ({
       select: () => ({ eq: () => ({ single: () => Promise.resolve({ data: null, error: null }) }) }),
     }),
@@ -80,6 +83,7 @@ vi.mock("@/lib/supabase/client", () => {
 export const router = h.router;
 export const authState = h.authState;
 export const authApi = h.authApi;
+export const rpc = h.rpc;
 
 export const ORIGIN = window.location.origin;
 
@@ -120,6 +124,7 @@ export function resetAuthApi() {
     Promise.resolve({ data: { user: authState.user }, error: null }),
   );
   authApi.onAuthStateChange.mockReturnValue({ data: { subscription: { unsubscribe: vi.fn() } } });
+  rpc.mockResolvedValue({ data: false, error: null });
 }
 
 /**
@@ -133,11 +138,17 @@ export async function openAt(path: string, ui: ReactElement, locale: SupportedLo
   h.nav.pathname = url.pathname;
   window.history.replaceState({}, "", `${url.pathname}${url.search}`);
   const { AuthProvider } = await import("@/components/auth/AuthProvider");
-  return render(
+  // 呼ぶたびに新しい element を作る。同じ element 参照で rerender すると React が bailout し、
+  // AuthProvider が描き直されず useAuthState のモックの新しい値を読まない
+  const makeTree = () => (
     <I18nextProvider i18n={i18nFor(locale)}>
       <AuthProvider>{ui}</AuthProvider>
-    </I18nextProvider>,
+    </I18nextProvider>
   );
+  const utils = render(makeTree());
+  /** `authState` を書き換えた後に同じ構成の木で描き直す (ログイン・ユーザーの切り替えを再現する) */
+  const rerenderSame = () => utils.rerender(makeTree());
+  return { ...utils, rerenderSame };
 }
 
 /** 後片付け (afterEach で呼ぶ) */

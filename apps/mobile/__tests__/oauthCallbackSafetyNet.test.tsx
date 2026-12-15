@@ -92,6 +92,8 @@ jest.mock("../lib/supabase", () => ({
       exchangeCodeForSession: jest.fn(),
       setSession: jest.fn(),
       signInWithOAuth: jest.fn(),
+      // F6 (2026-12): deep link の処理がログイン中かを getSession で見る。この file の URL は ?code だけなので未ログインで足りる
+      getSession: jest.fn(() => Promise.resolve({ data: { session: null }, error: null })),
     },
   },
 }));

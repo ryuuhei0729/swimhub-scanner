@@ -153,6 +153,14 @@ const en: TranslationShape = {
       updateFailed: "Failed to update password. Please try again",
       unexpectedError: "An unexpected error occurred",
     },
+    deepLinkAlreadyLoggedIn: {
+      title: "You're already logged in",
+      message: "To use this link, log out first and open it again.",
+    },
+    guardianNotAllowed: {
+      title: "Parent accounts can't log in",
+      description: "Parent accounts can only be used in the SwimHub app, so they can't be used with SwimHub Scanner.",
+    },
     errors: {
       invalidCredentials: "Invalid email or password",
       emailNotConfirmed: "Email not confirmed",
