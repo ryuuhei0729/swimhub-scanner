@@ -1,1 +1,1 @@
-AI OCR: handwriting to Excel
+Swim time sheets into Excel

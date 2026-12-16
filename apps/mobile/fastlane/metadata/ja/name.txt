@@ -1,1 +1,1 @@
-SwimHub Scanner - 水泳記録表をAI読み取り
+SwimHub Scanner - 手書き記録をAI画像解析
